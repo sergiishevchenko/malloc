@@ -1,0 +1,5 @@
+-Iincludes
+-Ilibft
+-Wall
+-Wextra
+-D_GNU_SOURCE
