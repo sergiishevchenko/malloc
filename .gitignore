@@ -1,0 +1,12 @@
+*.o
+*.a
+*.so
+libft_malloc.so
+
+tests/test_basic
+tests/test_threads
+tests/test_coalesce
+tests/test_audit
+tests/test_bonuses
+
+.DS_Store
