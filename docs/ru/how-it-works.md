@@ -1,7 +1,7 @@
 # Как работает проект
 
 Подробное описание устройства `ft_malloc`: общая картина, слои, потоки данных, затем разбор по подсистемам.  
-Смежные доки: [`structures.md`](structures.md), [`malloc.md`](malloc.md), [`free.md`](free.md), [`realloc.md`](realloc.md), [`mutex.md`](mutex.md), [`mmap-munmap.md`](mmap-munmap.md).
+Смежные доки: [`structures.md`](structures.md), [`block.md`](block.md), [`malloc.md`](malloc.md), [`free.md`](free.md), [`realloc.md`](realloc.md), [`mutex.md`](mutex.md), [`mmap-munmap.md`](mmap-munmap.md).
 
 ---
 
