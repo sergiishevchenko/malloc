@@ -171,7 +171,7 @@ typedef struct s_debug
 | `history[]`      | Кольцевой буфер на `HISTORY_SIZE` (64) записей |
 | `history_index`  | Куда писать следующую запись |
 
-Без включённых флагов поля-флаги остаются 0, история всё равно может обновляться лёгким путём через `debug_on_alloc` / `debug_on_free` (см. `debug.c`).
+Без включённых флагов поля остаются 0. История пишется только при `FT_MALLOC_STACK=1` (`debug_on_alloc` / `debug_on_free`). Подробнее: [`debug.md`](debug.md).
 
 ---
 

@@ -1,7 +1,7 @@
 # Блок (`t_block`) в ft_malloc
 
 Документ про устройство блока: что лежит в памяти, как связаны header и указатель пользователя, и как работает каждая функция из `src/block.c`.  
-Смежные доки: [`structures.md`](structures.md), [`malloc.md`](malloc.md), [`free.md`](free.md), [`realloc.md`](realloc.md), [`how-it-works.md`](how-it-works.md).
+Смежные доки: [`structures.md`](structures.md), [`zone.md`](zone.md), [`debug.md`](debug.md), [`malloc.md`](malloc.md), [`free.md`](free.md), [`realloc.md`](realloc.md), [`how-it-works.md`](how-it-works.md).
 
 ---
 
