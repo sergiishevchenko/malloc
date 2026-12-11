@@ -159,7 +159,7 @@ show_*/debug/utils      «наблюдаемость»
 
 ### 2.6.1. Полная карта функций и взаимодействий
 
-Ниже — все функции проекта: кто кого зовёт и зачем. Сначала общая схема по слоям, потом отдельные пути (`malloc` / `free` / `realloc` / show), в конце — таблица-справочник.
+Ниже — все функции проекта: кто кого зовёт и зачем. Сначала общая схема по слоям, потом отдельные пути (`malloc` / `free` / `realloc` / show).
 
 #### Общая схема (все модули)
 
@@ -439,60 +439,6 @@ show_alloc_mem                    show_alloc_mem_ex
 │ scribble · verbose · abort · history · ft_put* · hexdump                 │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
-
-#### Таблица всех функций
-
-| Функция | Файл | Кратко | Кто вызывает | Кого вызывает |
-|---------|------|--------|--------------|---------------|
-| `malloc` | malloc.c | публичный вход, мьютекс | приложение | `malloc_unlocked`, `debug_verbose_alloc` |
-| `malloc_unlocked` | malloc.c | выделить без lock | `malloc`, `realloc_unlocked` | `debug_init`, `align_size`, `zone_type_for_size`, `alloc_in_zone` / `alloc_large` |
-| `alloc_in_zone` | malloc.c | TINY/SMALL: найти/создать зону, split | `malloc_unlocked` | `zone_list_for`, `align_size`, `find_free_block`, `split_block`, `create_zone`, `push_zone`, `block_to_ptr`, scribble/on_alloc |
-| `alloc_large` | malloc.c | LARGE: отдельный mmap | `malloc_unlocked` | `create_large_zone`, `push_zone`, `block_to_ptr`, scribble/on_alloc |
-| `zone_list_for` | malloc.c | указатель на tiny/small/large | `alloc_in_zone` | — |
-| `free` | free.c | публичный вход, мьютекс | приложение | `debug_verbose_free`, `free_unlocked` |
-| `free_unlocked` | free.c | освободить без lock | `free`, `realloc_unlocked` | `debug_init`, `find_block`, `debug_abort`, `debug_on_free`, `debug_scribble_free`, `find_zone_for_block`, `coalesce_block`, `try_unmap_zone` |
-| `realloc` | realloc.c | публичный вход, мьютекс | приложение | `realloc_unlocked`, `debug_verbose_realloc` |
-| `realloc_unlocked` | realloc.c | ужать / вырастить / перенести | `realloc` | `debug_init`, `malloc_unlocked`, `free_unlocked`, `find_block`, `debug_abort`, `align_size`, `split_block` |
-| `block_to_ptr` | block.c | header → payload | malloc/show/validate/split | — |
-| `ptr_to_block` | block.c | payload → header (без проверки) | `find_block` | — |
-| `find_free_block` | block.c | first-fit free ≥ size | `alloc_in_zone` | — |
-| `split_block` | block.c | отрезать size, хвост → новый free | malloc/realloc | `align_size`, `block_to_ptr` |
-| `coalesce_block` | block.c | склеить free-соседей | `free_unlocked` | — |
-| `block_in_zone` | block.c | адрес блока в диапазоне зоны? | `validate_in_zone`, `find_zone_for_block` | — |
-| `validate_in_zone` | block.c | диапазон + ptr совпал + есть в списке | `find_block` | `block_in_zone`, `block_to_ptr` |
-| `find_block` | block.c | легитимный ли user-ptr | free/realloc | `ptr_to_block`, `validate_in_zone` |
-| `find_zone_for_block` | block.c | какая зона владеет блоком | `free_unlocked` | `block_in_zone` |
-| `init_zone_block` | zone.c | первый FREE на всю зону | `create_zone` | — |
-| `create_zone` | zone.c | mmap TINY/SMALL | `alloc_in_zone` | `zone_size_for`, `mmap`, `init_zone_block` |
-| `create_large_zone` | zone.c | mmap под один LARGE | `alloc_large` | `align_size`, `get_page_size`, `mmap` |
-| `push_zone` | zone.c | вставить зону в список по адресу | alloc_* | — |
-| `remove_zone` | zone.c | убрать зону из списка | `try_unmap_zone` | — |
-| `zone_is_empty` | zone.c | все блоки free? | `try_unmap_zone` | — |
-| `try_unmap_zone` | zone.c | пустую зону вернуть ОС | `free_unlocked` | `zone_is_empty`, `remove_zone`, `munmap` |
-| `align_size` | size.c | округлить вверх до 16 | malloc/realloc/split/large | — |
-| `get_page_size` | size.c | page size ОС | `zone_size_for`, `create_large_zone` | — |
-| `zone_type_for_size` | size.c | TINY/SMALL/LARGE | `malloc_unlocked` | — |
-| `zone_size_for` | size.c | размер TINY/SMALL зоны | `create_zone` | `get_page_size` |
-| `debug_init` | debug.c | один раз прочитать env | unlocked/show_ex | `getenv` |
-| `debug_scribble_alloc` | debug.c | залить 0xAA | alloc_* | `ft_memset` |
-| `debug_scribble_free` | debug.c | залить 0x55 | `free_unlocked` | `ft_memset` |
-| `debug_on_alloc` | debug.c | запись в history | alloc_* | — |
-| `debug_on_free` | debug.c | used=0 в history | `free_unlocked` | — |
-| `debug_abort` | debug.c | сообщение + abort | free/realloc | `ft_put*` |
-| `debug_verbose_*` | debug.c | лог операции в stderr | публичные API | `ft_put*` |
-| `debug_print_history` | debug.c | печать живых записей | `show_alloc_mem_ex` | `ft_put*` |
-| `show_alloc_mem` | show_alloc_mem.c | дамп занятых блоков | приложение | `show_zone_list` |
-| `show_zone_list` | show_alloc_mem.c | обойти список зон | `show_alloc_mem` | `show_zone` |
-| `show_zone` | show_alloc_mem.c | печать used-блоков зоны | `show_zone_list` | `block_to_ptr`, `zone_color`, `ft_put*` |
-| `show_alloc_mem_ex` | show_alloc_mem_ex.c | дамп + free + hexdump + history | приложение | `debug_init`, `show_list_ex`, `debug_print_history` |
-| `show_list_ex` | show_alloc_mem_ex.c | обойти список зон (ex) | `show_alloc_mem_ex` | `show_zone_ex` |
-| `show_zone_ex` | show_alloc_mem_ex.c | used/free + hexdump | `show_list_ex` | `block_to_ptr`, `hexdump_mem`, `ft_put*` |
-| `ft_putstr` / `ft_puthex` / `ft_putulong` | utils.c | печать в stdout | show/debug | — |
-| `ft_put*_fd` / `ft_putstyle*` | utils.c | печать/цвет в fd | debug verbose/abort | `ft_color_enabled` |
-| `zone_color` | utils.c | цвет метки TINY/SMALL/LARGE | show_* | — |
-| `hexdump_mem` | utils.c | hexdump куска памяти | `show_zone_ex` | `ft_put*` |
-| `ft_color_enabled` | utils.c | isatty → можно ли ANSI | `ft_putstyle_fd` | — |
-| `hex_digit` | utils.c | nibble → символ | `ft_puthex_fd`, `hexdump_mem` | — |
 
 #### Как читать эту карту на защите
 
