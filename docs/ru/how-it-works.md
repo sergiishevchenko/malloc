@@ -830,15 +830,3 @@ show_alloc_mem();
 4. Указатель пользователя валиден iff `find_block` его находит.
 5. Пока удерживается `g_malloc_mutex`, структура кучи не меняется из других потоков.
 6. Единственная «вечная» TINY/SMALL зона каждого типа может оставаться пустой — это не утечка mapping’а навсегда в смысле бага, а кэш; large так не кэшируется.
-
----
-
-## 16. Порядок чтения кода
-
-1. Этот файл, **§2** — общая картина  
-2. `includes/ft_malloc.h` + [`structures.md`](structures.md)  
-3. `src/size.c` → `block.c` → `zone.c`  
-4. `malloc.c` → `free.c` → `realloc.c`  
-5. `show_alloc_mem*.c`, `debug.c`, `utils.c`  
-6. [`mutex.md`](mutex.md), [`mmap-munmap.md`](mmap-munmap.md)  
-7. `tests/run.sh` и сьюты
