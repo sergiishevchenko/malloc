@@ -157,6 +157,351 @@ show_*/debug/utils      «наблюдаемость»
 
 Глобалы (`g_heap`, `g_malloc_mutex`) живут в `malloc.c` и видны остальным через `ft_malloc.h`.
 
+### 2.6.1. Полная карта функций и взаимодействий
+
+Ниже — все функции проекта: кто кого зовёт и зачем. Сначала общая схема по слоям, потом отдельные пути (`malloc` / `free` / `realloc` / show), в конце — таблица-справочник.
+
+#### Общая схема (все модули)
+
+```mermaid
+flowchart TB
+  subgraph APP["приложение"]
+    U["malloc / free / realloc / show_alloc_mem*"]
+  end
+
+  subgraph API["публичный API + мьютекс"]
+    M["malloc"]
+    F["free"]
+    R["realloc"]
+    S["show_alloc_mem"]
+    SX["show_alloc_mem_ex"]
+    MU["malloc_unlocked"]
+    FU["free_unlocked"]
+    RU["realloc_unlocked"]
+  end
+
+  subgraph SIZE["size.c — размеры"]
+    AS["align_size\nвыровнять size под 16"]
+    PS["get_page_size\nразмер страницы ОС"]
+    ZT["zone_type_for_size\nTINY/SMALL/LARGE"]
+    ZS["zone_size_for\nсколько mmap для TINY/SMALL"]
+  end
+
+  subgraph ZONE["zone.c — зоны / mmap"]
+    CZ["create_zone\nmmap + один FREE-блок"]
+    CL["create_large_zone\nmmap под один LARGE"]
+    IZ["init_zone_block\nпервый FREE на всю зону"]
+    PZ["push_zone\nвставить зону по адресу"]
+    RZ["remove_zone\nубрать из списка"]
+    ZE["zone_is_empty\nвсе блоки free?"]
+    TU["try_unmap_zone\nпустую зону → munmap"]
+  end
+
+  subgraph BLOCK["block.c — блоки"]
+    B2P["block_to_ptr\nheader → payload"]
+    P2B["ptr_to_block\npayload → header"]
+    FFB["find_free_block\nfirst-fit в зоне"]
+    SB["split_block\nотрезать нужный size"]
+    CB["coalesce_block\nсклеить соседние free"]
+    BIZ["block_in_zone\nадрес внутри mmap?"]
+    VIZ["validate_in_zone\nтройная проверка ptr"]
+    FB["find_block\nлегальный ли ptr"]
+    FZ["find_zone_for_block\nкакая зона владеет"]
+  end
+
+  subgraph DBG["debug.c — отладка"]
+    DI["debug_init"]
+    DSA["debug_scribble_alloc"]
+    DSF["debug_scribble_free"]
+    DOA["debug_on_alloc"]
+    DOF["debug_on_free"]
+    DVA["debug_verbose_alloc"]
+    DVF["debug_verbose_free"]
+    DVR["debug_verbose_realloc"]
+    DA["debug_abort"]
+    DPH["debug_print_history"]
+  end
+
+  subgraph SHOW["show + utils"]
+    SZ["show_zone / show_zone_list"]
+    SZX["show_zone_ex / show_list_ex"]
+    UT["ft_put* / hexdump_mem / zone_color"]
+  end
+
+  U --> M & F & R & S & SX
+  M --> MU
+  F --> FU
+  R --> RU
+  M -.-> DVA
+  F -.-> DVF
+  R -.-> DVR
+
+  MU --> DI & ZT & AS
+  MU -->|TINY/SMALL| AI["alloc_in_zone"]
+  MU -->|LARGE| AL["alloc_large"]
+  AI --> FFB & SB & B2P & CZ & PZ & DSA & DOA
+  AL --> CL & PZ & B2P & DSA & DOA
+  CZ --> ZS & IZ
+  CL --> AS & PS
+
+  FU --> DI & FB & DA & DOF & DSF & FZ & CB & TU
+  FB --> P2B & VIZ
+  VIZ --> BIZ & B2P
+  FZ --> BIZ
+  TU --> ZE & RZ
+
+  RU --> DI & FB & DA & AS & SB & MU & FU
+
+  S --> SZ --> B2P & UT
+  SX --> DI & SZX & DPH
+  SZX --> B2P & UT
+  DPH --> UT
+  DSA & DSF & DVA & DVF & DVR & DA --> UT
+```
+
+Стрелка `A → B` = `A` вызывает `B`. Пунктир — verbose-лог вокруг unlocked-работы.
+
+#### Путь `malloc` (кто кого дергает)
+
+```
+приложение
+    │
+    ▼
+malloc ──lock──► malloc_unlocked ──unlock──► debug_verbose_alloc
+                      │
+          ┌───────────┼────────────────┐
+          ▼           ▼                ▼
+     debug_init  zone_type_for_size  align_size
+                      │
+           ┌──────────┴──────────┐
+           ▼                     ▼
+     alloc_in_zone          alloc_large
+           │                     │
+           ├─ find_free_block    ├─ create_large_zone
+           │      │              │      ├─ align_size
+           │      │ нет          │      └─ get_page_size
+           │      ▼              ├─ push_zone
+           │ create_zone         ├─ block_to_ptr
+           │  ├─ zone_size_for   ├─ debug_scribble_alloc
+           │  ├─ mmap            └─ debug_on_alloc
+           │  └─ init_zone_block
+           ├─ push_zone
+           ├─ split_block ──► block_to_ptr / align_size
+           ├─ block_to_ptr
+           ├─ debug_scribble_alloc
+           └─ debug_on_alloc
+```
+
+```mermaid
+sequenceDiagram
+  participant App as приложение
+  participant M as malloc
+  participant MU as malloc_unlocked
+  participant Z as zone/block
+  participant OS as ОС mmap
+
+  App->>M: malloc(n)
+  M->>M: lock
+  M->>MU: malloc_unlocked(n)
+  MU->>MU: debug_init / align / type
+  alt TINY/SMALL и есть free
+    MU->>Z: find_free_block + split_block
+    Z-->>MU: block
+  else нужна новая зона
+    MU->>Z: create_zone / create_large_zone
+    Z->>OS: mmap
+    OS-->>Z: регион
+    MU->>Z: push_zone + split
+  end
+  MU->>Z: block_to_ptr
+  MU-->>M: ptr
+  M->>M: debug_verbose_alloc + unlock
+  M-->>App: ptr
+```
+
+#### Путь `free`
+
+```
+приложение
+    │
+    ▼
+free ──► debug_verbose_free ──► free_unlocked
+                                      │
+                    ┌─────────────────┼──────────────────┐
+                    ▼                 ▼                  ▼
+               debug_init        find_block          (если ок)
+                    │                 │
+                    │         ptr_to_block
+                    │         validate_in_zone
+                    │           ├─ block_in_zone
+                    │           └─ block_to_ptr
+                    │                 │
+                    │            NULL? ──► debug_abort("invalid free")
+                    │            free? ──► debug_abort("double free")
+                    ▼
+              debug_on_free
+              debug_scribble_free
+              block->free = 1
+              find_zone_for_block ──► block_in_zone
+              coalesce_block
+              try_unmap_zone
+                    ├─ zone_is_empty?
+                    ├─ remove_zone
+                    └─ munmap
+```
+
+```mermaid
+sequenceDiagram
+  participant App as приложение
+  participant F as free
+  participant FU as free_unlocked
+  participant B as block.c
+  participant Z as zone.c
+  participant OS as ОС munmap
+
+  App->>F: free(ptr)
+  F->>F: lock + verbose
+  F->>FU: free_unlocked(ptr)
+  FU->>B: find_block(ptr)
+  alt ptr невалиден / double free
+    FU->>FU: debug_abort
+  else ок
+    FU->>FU: scribble + free=1
+    FU->>B: find_zone_for_block + coalesce_block
+    FU->>Z: try_unmap_zone
+    opt зона пустая и не единственная TINY/SMALL
+      Z->>OS: munmap
+    end
+  end
+  F->>F: unlock
+```
+
+#### Путь `realloc`
+
+```
+realloc ──lock──► realloc_unlocked ──► debug_verbose_realloc + unlock
+                         │
+         ptr==NULL ──────► malloc_unlocked
+         size==0 ────────► free_unlocked → NULL
+                         │
+                    find_block ──NULL──► debug_abort
+                         │
+         size ≤ block ───► split_block → тот же ptr
+                         │
+         next free хватает ► «съесть» next + split_block
+                         │
+         иначе ──────────► malloc_unlocked
+                            memcpy
+                            free_unlocked
+```
+
+#### Путь `show_alloc_mem` / `show_alloc_mem_ex`
+
+```
+show_alloc_mem                    show_alloc_mem_ex
+    │                                 │
+    ├─ lock                           ├─ lock
+    ├─ show_zone_list(tiny/small/large)
+    │     └─ show_zone                ├─ debug_init
+    │           ├─ zone_color         ├─ show_list_ex
+    │           ├─ block_to_ptr       │     └─ show_zone_ex
+    │           └─ ft_puthex/ulong    │           ├─ block_to_ptr
+    ├─ Total                          │           ├─ hexdump_mem
+    └─ unlock                         │           └─ ft_put*
+                                      ├─ debug_print_history
+                                      └─ unlock
+```
+
+#### Слои снизу вверх (ASCII)
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ ПРИЛОЖЕНИЕ                                                               │
+│   malloc  free  realloc  show_alloc_mem  show_alloc_mem_ex               │
+└───────────────────────────────┬──────────────────────────────────────────┘
+                                │ lock / unlock (g_malloc_mutex)
+┌───────────────────────────────▼──────────────────────────────────────────┐
+│ ПОЛИТИКА  malloc_unlocked · free_unlocked · realloc_unlocked             │
+│           alloc_in_zone · alloc_large · zone_list_for                    │
+└───────┬─────────────────────────┬───────────────────────────┬────────────┘
+        │                         │                           │
+┌───────▼────────┐    ┌───────────▼──────────┐    ┌───────────▼────────────┐
+│ block.c        │    │ zone.c               │    │ size.c                 │
+│ find/split/    │    │ create/push/unmap    │    │ align / type /         │
+│ coalesce/      │◄──►│ init_zone_block      │◄──►│ zone_size / page       │
+│ validate       │    │                      │    │                        │
+└───────┬────────┘    └───────────┬──────────┘    └────────────────────────┘
+        │                         │
+        │                    mmap / munmap
+        │                         ▼
+┌───────▼──────────────────────────────────────────────────────────────────┐
+│ debug.c + utils.c + show_*                                               │
+│ scribble · verbose · abort · history · ft_put* · hexdump                 │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+#### Таблица всех функций
+
+| Функция | Файл | Кратко | Кто вызывает | Кого вызывает |
+|---------|------|--------|--------------|---------------|
+| `malloc` | malloc.c | публичный вход, мьютекс | приложение | `malloc_unlocked`, `debug_verbose_alloc` |
+| `malloc_unlocked` | malloc.c | выделить без lock | `malloc`, `realloc_unlocked` | `debug_init`, `align_size`, `zone_type_for_size`, `alloc_in_zone` / `alloc_large` |
+| `alloc_in_zone` | malloc.c | TINY/SMALL: найти/создать зону, split | `malloc_unlocked` | `zone_list_for`, `align_size`, `find_free_block`, `split_block`, `create_zone`, `push_zone`, `block_to_ptr`, scribble/on_alloc |
+| `alloc_large` | malloc.c | LARGE: отдельный mmap | `malloc_unlocked` | `create_large_zone`, `push_zone`, `block_to_ptr`, scribble/on_alloc |
+| `zone_list_for` | malloc.c | указатель на tiny/small/large | `alloc_in_zone` | — |
+| `free` | free.c | публичный вход, мьютекс | приложение | `debug_verbose_free`, `free_unlocked` |
+| `free_unlocked` | free.c | освободить без lock | `free`, `realloc_unlocked` | `debug_init`, `find_block`, `debug_abort`, `debug_on_free`, `debug_scribble_free`, `find_zone_for_block`, `coalesce_block`, `try_unmap_zone` |
+| `realloc` | realloc.c | публичный вход, мьютекс | приложение | `realloc_unlocked`, `debug_verbose_realloc` |
+| `realloc_unlocked` | realloc.c | ужать / вырастить / перенести | `realloc` | `debug_init`, `malloc_unlocked`, `free_unlocked`, `find_block`, `debug_abort`, `align_size`, `split_block` |
+| `block_to_ptr` | block.c | header → payload | malloc/show/validate/split | — |
+| `ptr_to_block` | block.c | payload → header (без проверки) | `find_block` | — |
+| `find_free_block` | block.c | first-fit free ≥ size | `alloc_in_zone` | — |
+| `split_block` | block.c | отрезать size, хвост → новый free | malloc/realloc | `align_size`, `block_to_ptr` |
+| `coalesce_block` | block.c | склеить free-соседей | `free_unlocked` | — |
+| `block_in_zone` | block.c | адрес блока в диапазоне зоны? | `validate_in_zone`, `find_zone_for_block` | — |
+| `validate_in_zone` | block.c | диапазон + ptr совпал + есть в списке | `find_block` | `block_in_zone`, `block_to_ptr` |
+| `find_block` | block.c | легитимный ли user-ptr | free/realloc | `ptr_to_block`, `validate_in_zone` |
+| `find_zone_for_block` | block.c | какая зона владеет блоком | `free_unlocked` | `block_in_zone` |
+| `init_zone_block` | zone.c | первый FREE на всю зону | `create_zone` | — |
+| `create_zone` | zone.c | mmap TINY/SMALL | `alloc_in_zone` | `zone_size_for`, `mmap`, `init_zone_block` |
+| `create_large_zone` | zone.c | mmap под один LARGE | `alloc_large` | `align_size`, `get_page_size`, `mmap` |
+| `push_zone` | zone.c | вставить зону в список по адресу | alloc_* | — |
+| `remove_zone` | zone.c | убрать зону из списка | `try_unmap_zone` | — |
+| `zone_is_empty` | zone.c | все блоки free? | `try_unmap_zone` | — |
+| `try_unmap_zone` | zone.c | пустую зону вернуть ОС | `free_unlocked` | `zone_is_empty`, `remove_zone`, `munmap` |
+| `align_size` | size.c | округлить вверх до 16 | malloc/realloc/split/large | — |
+| `get_page_size` | size.c | page size ОС | `zone_size_for`, `create_large_zone` | — |
+| `zone_type_for_size` | size.c | TINY/SMALL/LARGE | `malloc_unlocked` | — |
+| `zone_size_for` | size.c | размер TINY/SMALL зоны | `create_zone` | `get_page_size` |
+| `debug_init` | debug.c | один раз прочитать env | unlocked/show_ex | `getenv` |
+| `debug_scribble_alloc` | debug.c | залить 0xAA | alloc_* | `ft_memset` |
+| `debug_scribble_free` | debug.c | залить 0x55 | `free_unlocked` | `ft_memset` |
+| `debug_on_alloc` | debug.c | запись в history | alloc_* | — |
+| `debug_on_free` | debug.c | used=0 в history | `free_unlocked` | — |
+| `debug_abort` | debug.c | сообщение + abort | free/realloc | `ft_put*` |
+| `debug_verbose_*` | debug.c | лог операции в stderr | публичные API | `ft_put*` |
+| `debug_print_history` | debug.c | печать живых записей | `show_alloc_mem_ex` | `ft_put*` |
+| `show_alloc_mem` | show_alloc_mem.c | дамп занятых блоков | приложение | `show_zone_list` |
+| `show_zone_list` | show_alloc_mem.c | обойти список зон | `show_alloc_mem` | `show_zone` |
+| `show_zone` | show_alloc_mem.c | печать used-блоков зоны | `show_zone_list` | `block_to_ptr`, `zone_color`, `ft_put*` |
+| `show_alloc_mem_ex` | show_alloc_mem_ex.c | дамп + free + hexdump + history | приложение | `debug_init`, `show_list_ex`, `debug_print_history` |
+| `show_list_ex` | show_alloc_mem_ex.c | обойти список зон (ex) | `show_alloc_mem_ex` | `show_zone_ex` |
+| `show_zone_ex` | show_alloc_mem_ex.c | used/free + hexdump | `show_list_ex` | `block_to_ptr`, `hexdump_mem`, `ft_put*` |
+| `ft_putstr` / `ft_puthex` / `ft_putulong` | utils.c | печать в stdout | show/debug | — |
+| `ft_put*_fd` / `ft_putstyle*` | utils.c | печать/цвет в fd | debug verbose/abort | `ft_color_enabled` |
+| `zone_color` | utils.c | цвет метки TINY/SMALL/LARGE | show_* | — |
+| `hexdump_mem` | utils.c | hexdump куска памяти | `show_zone_ex` | `ft_put*` |
+| `ft_color_enabled` | utils.c | isatty → можно ли ANSI | `ft_putstyle_fd` | — |
+| `hex_digit` | utils.c | nibble → символ | `ft_puthex_fd`, `hexdump_mem` | — |
+
+#### Как читать эту карту на защите
+
+1. Сверху всегда публичный API + мьютекс.  
+2. Реальная работа — в `*_unlocked`.  
+3. Память у ОС берут только `create_zone` / `create_large_zone`; отдают — только `try_unmap_zone`.  
+4. Валидация указателя — только через `find_block` (не голый `ptr - 1`).  
+5. Debug и show **не** меняют структуру кучи (кроме abort, который убивает процесс).
+
 ### 2.7. Потоки: что параллельно, что нет
 
 Снаружи процесс может быть многопоточным.  
