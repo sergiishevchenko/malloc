@@ -292,33 +292,6 @@ malloc ──lock──► malloc_unlocked ──unlock──► debug_verbose_a
            └─ debug_on_alloc
 ```
 
-```mermaid
-sequenceDiagram
-  participant App as приложение
-  participant M as malloc
-  participant MU as malloc_unlocked
-  participant Z as zone/block
-  participant OS as ОС mmap
-
-  App->>M: malloc(n)
-  M->>M: lock
-  M->>MU: malloc_unlocked(n)
-  MU->>MU: debug_init / align / type
-  alt TINY/SMALL и есть free
-    MU->>Z: find_free_block + split_block
-    Z-->>MU: block
-  else нужна новая зона
-    MU->>Z: create_zone / create_large_zone
-    Z->>OS: mmap
-    OS-->>Z: регион
-    MU->>Z: push_zone + split
-  end
-  MU->>Z: block_to_ptr
-  MU-->>M: ptr
-  M->>M: debug_verbose_alloc + unlock
-  M-->>App: ptr
-```
-
 #### Путь `free`
 
 ```
@@ -348,32 +321,6 @@ free ──► debug_verbose_free ──► free_unlocked
                     ├─ zone_is_empty?
                     ├─ remove_zone
                     └─ munmap
-```
-
-```mermaid
-sequenceDiagram
-  participant App as приложение
-  participant F as free
-  participant FU as free_unlocked
-  participant B as block.c
-  participant Z as zone.c
-  participant OS as ОС munmap
-
-  App->>F: free(ptr)
-  F->>F: lock + verbose
-  F->>FU: free_unlocked(ptr)
-  FU->>B: find_block(ptr)
-  alt ptr невалиден / double free
-    FU->>FU: debug_abort
-  else ок
-    FU->>FU: scribble + free=1
-    FU->>B: find_zone_for_block + coalesce_block
-    FU->>Z: try_unmap_zone
-    opt зона пустая и не единственная TINY/SMALL
-      Z->>OS: munmap
-    end
-  end
-  F->>F: unlock
 ```
 
 #### Путь `realloc`
