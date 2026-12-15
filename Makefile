@@ -16,7 +16,7 @@ SRCS		= src/malloc.c \
 			  src/show_alloc_mem_ex.c \
 			  src/zone.c \
 			  src/block.c \
-			  src/coalesce.c \
+			  src/size.c \
 			  src/debug.c \
 			  src/utils.c
 
@@ -24,6 +24,12 @@ OBJS		= $(SRCS:.c=.o)
 
 LIBFT_DIR	= libft
 LIBFT		= $(LIBFT_DIR)/libft.a
+
+TEST_BINS	= tests/test_basic \
+			  tests/test_threads \
+			  tests/test_coalesce \
+			  tests/test_audit \
+			  tests/test_bonuses
 
 GREEN		= \033[1;32m
 CYAN		= \033[1;36m
@@ -60,7 +66,7 @@ clean:
 
 fclean: clean
 	@$(MAKE) -s -C $(LIBFT_DIR) fclean
-	@rm -f $(NAME) $(LINK_NAME)
+	@rm -f $(NAME) $(LINK_NAME) $(TEST_BINS)
 	@printf "$(YELLOW)cleaned binaries$(RESET)\n"
 
 re: fclean all
