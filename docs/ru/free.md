@@ -130,14 +130,33 @@ realloc →  может вызвать free_unlocked, если нужен пер
 
 ```
 free(ptr)
-  └─ lock
-       └─ free_unlocked
-            ├─ NULL → return
-            ├─ find_block → invalid? abort
-            ├─ already free? abort
-            ├─ scribble / history
-            ├─ free = 1
-            ├─ coalesce_block
-            └─ try_unmap_zone
-  └─ unlock
+  │
+  ├─ lock(g_malloc_mutex)          // один поток за раз
+  ├─ debug_verbose_free(ptr)       // лог, если FT_MALLOC_VERBOSE=1
+  │
+  └─ free_unlocked(ptr)
+       │
+       ├─ debug_init()             // один раз прочитать env (scribble/abort/…)
+       │
+       ├─ ptr == NULL?
+       │     └─ return             // стандарт: free(NULL) — no-op
+       │
+       ├─ block = find_block(ptr)  // ptr → t_block + проверка зоны/списка
+       │     └─ не найден?
+       │           └─ abort("invalid free") / return
+       │
+       ├─ block->free == 1?
+       │     └─ abort("double free") / return
+       │
+       ├─ debug_on_free(...)       // убрать запись из history (FT_MALLOC_STACK)
+       ├─ debug_scribble_free(...) // залить payload 0x55 (FT_MALLOC_SCRIBBLE)
+       │
+       ├─ block->free = 1          // блок снова свободен
+       ├─ zone = find_zone_for_block(block)
+       ├─ coalesce_block(block)    // склеить с соседними free (сначала next, потом prev)
+       │
+       └─ try_unmap_zone(zone)     // если зона пуста — munmap
+                                   // (TINY/SMALL: последнюю зону типа оставляем)
+  │
+  └─ unlock(g_malloc_mutex)
 ```
