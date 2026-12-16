@@ -12,19 +12,27 @@ t_zone	**zone_list_for(t_zone_type type)
 	return (&g_heap.large); // the address of the large zone
 }
 
+static void	*claim_block(t_block *block, size_t size)
+{
+	void	*ptr;
+
+	split_block(block, size);
+	block->free = 0;
+	ptr = block_to_ptr(block);
+	debug_scribble_alloc(ptr, size);
+	debug_on_alloc(ptr, size);
+	return (ptr);
+}
+
 static void	*alloc_large(size_t size)
 {
 	t_zone	*zone;
-	void	*ptr;
 
 	zone = create_large_zone(size);
 	if (!zone)
 		return (NULL);
-	push_zone(&g_heap.large, zone); // push the zone to the large zone
-	ptr = block_to_ptr(zone->blocks); // get the pointer to the first block in the zone
-	debug_scribble_alloc(ptr, size);
-	debug_on_alloc(ptr, size);
-	return (ptr);
+	push_zone(&g_heap.large, zone);
+	return (claim_block(zone->blocks, size));
 }
 
 static void	*alloc_in_zone(size_t size, t_zone_type type)
@@ -32,7 +40,6 @@ static void	*alloc_in_zone(size_t size, t_zone_type type)
 	t_zone	**list;
 	t_zone	*zone;
 	t_block	*block;
-	void	*ptr;
 
 	list = zone_list_for(type);
 	zone = *list;
@@ -40,14 +47,7 @@ static void	*alloc_in_zone(size_t size, t_zone_type type)
 	{
 		block = find_free_block(zone, size);
 		if (block)
-		{
-			split_block(block, size);
-			block->free = 0;
-			ptr = block_to_ptr(block);
-			debug_scribble_alloc(ptr, size);
-			debug_on_alloc(ptr, size);
-			return (ptr);
-		}
+			return (claim_block(block, size));
 		zone = zone->next;
 	}
 	zone = create_zone(type);
@@ -57,12 +57,7 @@ static void	*alloc_in_zone(size_t size, t_zone_type type)
 	block = find_free_block(zone, size);
 	if (!block)
 		return (NULL);
-	split_block(block, size);
-	block->free = 0;
-	ptr = block_to_ptr(block);
-	debug_scribble_alloc(ptr, size);
-	debug_on_alloc(ptr, size);
-	return (ptr);
+	return (claim_block(block, size));
 }
 
 void	*malloc_unlocked(size_t size)
@@ -76,7 +71,7 @@ void	*malloc_unlocked(size_t size)
 	aligned = align_size(size);
 	if (aligned == 0)
 		return (NULL);
-	type = zone_type_for_size(aligned); // get the type of the zone for the aligned size
+	type = zone_type_for_size(aligned);
 	if (type == ZONE_LARGE)
 		return (alloc_large(aligned));
 	return (alloc_in_zone(aligned, type));
