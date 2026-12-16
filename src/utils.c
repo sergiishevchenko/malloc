@@ -21,8 +21,10 @@ int	ft_color_enabled(int fd)
 
 void	ft_putstyle_fd(const char *style, int fd)
 {
-	if (style && ft_color_enabled(fd))
-		ft_putstr_fd((char *)style, fd); // print the style to the file descriptor
+	if (!style || !ft_color_enabled(fd))
+		return ;
+	ft_putstr_fd((char *)C_RESET, fd);
+	ft_putstr_fd((char *)style, fd);
 }
 
 void	ft_putstyle(const char *style)
@@ -85,7 +87,7 @@ void	ft_putulong(unsigned long n)
 	ft_putulong_fd(n, 1);
 }
 
-void	hexdump_mem(const void *addr, size_t len)
+void	hexdump_mem(const void *addr, size_t len, const char *prefix)
 {
 	const unsigned char	*p; // pointer to the memory address to dump
 	size_t				i;	// index of the current byte
@@ -95,6 +97,12 @@ void	hexdump_mem(const void *addr, size_t len)
 	i = 0;
 	while (i < len)
 	{
+		if (prefix)
+		{
+			ft_putstyle(C_BGREEN);
+			ft_putstr(prefix);
+			ft_putstyle(C_RESET);
+		}
 		ft_putstyle(C_DIM);
 		ft_puthex((unsigned long)(uintptr_t)(p + i)); // print the hexadecimal representation of the current byte
 		ft_putstyle(C_RESET);
@@ -142,4 +150,105 @@ void	hexdump_mem(const void *addr, size_t len)
 		ft_putstyle(C_RESET);
 		i += 16;
 	}
+}
+
+void	print_zone_header(t_zone *zone, const char *label, int show_size)
+{
+	const char	*color;
+
+	color = zone_color(label);
+	if (show_size)
+	{
+		ft_putstyle(color);
+		ft_putstr("╭─ ");
+		ft_putstr(label);
+		ft_putstr(" ────────────────────────────────");
+		ft_putstyle(C_RESET);
+		ft_putstr("\n");
+		ft_putstyle(color);
+		ft_putstr("│  zone ");
+		ft_putstyle(C_BWHITE);
+		ft_puthex((unsigned long)(uintptr_t)zone);
+		ft_putstyle(color);
+		ft_putstr("  ·  ");
+		ft_putstyle(C_BYELLOW);
+		ft_putulong((unsigned long)zone->size);
+		ft_putstyle(color);
+		ft_putstr(" bytes mapped");
+		ft_putstyle(C_RESET);
+		ft_putstr("\n");
+		return ;
+	}
+	ft_putstyle(color);
+	ft_putstr(label);
+	ft_putstyle(C_RESET);
+	ft_putstr(" : ");
+	ft_putstyle(C_BWHITE);
+	ft_puthex((unsigned long)(uintptr_t)zone);
+	ft_putstyle(C_RESET);
+	ft_putstr("\n");
+}
+
+void	print_block_range(void *start, void *end, size_t size, int free_flag,
+		int tree_last)
+{
+	const char	*addr_color;
+	const char	*size_color;
+
+	if (free_flag > 0)
+	{
+		addr_color = C_DIM;
+		size_color = C_RED;
+	}
+	else
+	{
+		addr_color = C_BCYAN;
+		size_color = C_BGREEN;
+	}
+	if (tree_last >= 0)
+	{
+		ft_putstyle(free_flag > 0 ? C_BRED : C_BGREEN);
+		ft_putstr(tree_last ? "╰─ " : "├─ ");
+		ft_putstyle(C_RESET);
+	}
+	ft_putstyle(addr_color);
+	ft_puthex((unsigned long)(uintptr_t)start);
+	ft_putstyle(C_DIM);
+	ft_putstr(" → ");
+	ft_putstyle(addr_color);
+	ft_puthex((unsigned long)(uintptr_t)end);
+	ft_putstyle(C_DIM);
+	ft_putstr("  ·  ");
+	ft_putstyle(size_color);
+	ft_putulong((unsigned long)size);
+	ft_putstyle(C_RESET);
+	ft_putstr(" bytes");
+	if (free_flag >= 0)
+	{
+		ft_putstr("  ");
+		if (free_flag)
+		{
+			ft_putstyle(C_BG_RED);
+			ft_putstr(" FREE ");
+			ft_putstyle(C_RESET);
+		}
+		else
+		{
+			ft_putstyle(C_BG_GREEN);
+			ft_putstr(" USED ");
+			ft_putstyle(C_RESET);
+		}
+	}
+	ft_putstr("\n");
+}
+
+void	print_alloc_total(size_t total)
+{
+	ft_putstyle(C_BWHITE);
+	ft_putstr("Total : ");
+	ft_putstyle(C_BGREEN);
+	ft_putulong((unsigned long)total);
+	ft_putstyle(C_BWHITE);
+	ft_putstr(" bytes\n");
+	ft_putstyle(C_RESET);
 }
