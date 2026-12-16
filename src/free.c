@@ -8,7 +8,7 @@ void	free_unlocked(void *ptr)
 	debug_init();
 	if (!ptr)
 		return ;
-	block = find_block(ptr);
+	block = find_block(ptr, &zone);
 	if (!block)
 	{
 		debug_abort("invalid free");
@@ -22,8 +22,7 @@ void	free_unlocked(void *ptr)
 	debug_on_free(ptr, block->size);
 	debug_scribble_free(ptr, block->size);
 	block->free = 1;
-	zone = find_zone_for_block(block);
-	block = coalesce_block(block);
+	coalesce_block(block);
 	if (zone)
 		try_unmap_zone(zone);
 }

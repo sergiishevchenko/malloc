@@ -16,7 +16,7 @@ void	*realloc_unlocked(void *ptr, size_t size)
 		free_unlocked(ptr);
 		return (NULL);
 	}
-	block = find_block(ptr);
+	block = find_block(ptr, NULL);
 	if (!block)
 	{
 		debug_abort("invalid realloc");

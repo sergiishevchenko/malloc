@@ -71,7 +71,7 @@ t_block	*coalesce_block(t_block *block)
 	return (block);
 }
 
-int	block_in_zone(t_zone *zone, t_block *block)
+static int	block_in_zone(t_zone *zone, t_block *block)
 {
 	uintptr_t	start; // address of the start of the zone: 0x1040
 	uintptr_t	end; // address of the end of the zone: 0x1040 + 4096 = 0x1040 + 0x1000 = 0x2040
@@ -85,30 +85,6 @@ int	block_in_zone(t_zone *zone, t_block *block)
 	return (addr >= start && addr < end);
 	// true (1) if the address of the checked block is between the start and the end of the zone
 	// false (0) if the address of the checked block is not between the start and the end of the zone
-}
-
-t_zone	*find_zone_for_block(t_block *block)
-{
-	t_zone	*zone;
-	t_zone	**lists[3]; // the lists of zones (tiny, small, large)
-	int		i;
-
-	lists[0] = &g_heap.tiny;
-	lists[1] = &g_heap.small;
-	lists[2] = &g_heap.large;
-	i = 0;
-	while (i < 3)
-	{
-		zone = *lists[i];
-		while (zone)
-		{
-			if (block_in_zone(zone, block))
-				return (zone);
-			zone = zone->next;
-		}
-		i++;
-	}
-	return (NULL);
 }
 
 /*
@@ -132,7 +108,7 @@ static t_block	*validate_in_zone(t_zone *zone, t_block *block, void *ptr)
 	return (NULL);
 }
 
-t_block	*find_block(void *ptr)
+t_block	*find_block(void *ptr, t_zone **out_zone)
 {
 	t_block	*block;     // the block that contains the pointer (from the ptr)
 	t_block	*found;     // the block that contains the pointer found in the zone
@@ -142,6 +118,8 @@ t_block	*find_block(void *ptr)
 
 	if (!ptr)
 		return (NULL);
+	if (out_zone)
+		*out_zone = NULL;
 	block = ptr_to_block(ptr); // get the block that contains the pointer
 	lists[0] = &g_heap.tiny;
 	lists[1] = &g_heap.small;
@@ -154,7 +132,11 @@ t_block	*find_block(void *ptr)
 		{
 			found = validate_in_zone(zone, block, ptr);
 			if (found)
+			{
+				if (out_zone)
+					*out_zone = zone;
 				return (found);
+			}
 			zone = zone->next;
 		}
 		i++;
