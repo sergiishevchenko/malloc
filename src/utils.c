@@ -3,7 +3,7 @@
 
 static char	hex_digit(unsigned char n)
 {
-	return ("0123456789abcdef"[n]);
+	return ("0123456789ABCDEF"[n]);
 }
 
 int	ft_color_enabled(int fd)
