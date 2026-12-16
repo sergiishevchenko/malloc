@@ -35,7 +35,6 @@ static void	*alloc_in_zone(size_t size, t_zone_type type)
 	void	*ptr;
 
 	list = zone_list_for(type);
-	size = align_size(size); // align the size to the next multiple of 8
 	zone = *list;
 	while (zone)
 	{
@@ -69,18 +68,18 @@ static void	*alloc_in_zone(size_t size, t_zone_type type)
 void	*malloc_unlocked(size_t size)
 {
 	t_zone_type	type;
-	size_t		ask;
 	size_t		aligned;
 
 	debug_init();
-	ask = (size == 0) ? 1 : size; // if the size is 0, set it to 1
-	aligned = align_size(ask);
+	if (size == 0)
+		size = 1;
+	aligned = align_size(size);
 	if (aligned == 0)
 		return (NULL);
 	type = zone_type_for_size(aligned); // get the type of the zone for the aligned size
 	if (type == ZONE_LARGE)
-		return (alloc_large(ask));
-	return (alloc_in_zone(ask, type));
+		return (alloc_large(aligned));
+	return (alloc_in_zone(aligned, type));
 }
 
 void	*malloc(size_t size)
