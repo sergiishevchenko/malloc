@@ -141,12 +141,7 @@ void	try_unmap_zone(t_zone *zone)
 
 	if (!zone)
 		return ;
-	if (zone->type == ZONE_TINY)
-		list = &g_heap.tiny;
-	else if (zone->type == ZONE_SMALL)
-		list = &g_heap.small;
-	else
-		list = &g_heap.large;
+	list = zone_list_for(zone->type);
 	if (!zone_is_empty(zone))
 		return ;
 	if (zone->type != ZONE_LARGE && *list == zone && zone->next == NULL)

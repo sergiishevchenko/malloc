@@ -113,7 +113,6 @@ t_block	*find_block(void *ptr, t_zone **out_zone)
 	t_block	*block;     // the block that contains the pointer (from the ptr)
 	t_block	*found;     // the block that contains the pointer found in the zone
 	t_zone	*zone;      // the zone that contains the block
-	t_zone	**lists[3]; // the lists of zones (tiny, small, large)
 	int		i;
 
 	if (!ptr)
@@ -121,13 +120,10 @@ t_block	*find_block(void *ptr, t_zone **out_zone)
 	if (out_zone)
 		*out_zone = NULL;
 	block = ptr_to_block(ptr); // get the block that contains the pointer
-	lists[0] = &g_heap.tiny;
-	lists[1] = &g_heap.small;
-	lists[2] = &g_heap.large;
 	i = 0;
 	while (i < 3) // 3 because there are 3 lists of zones
 	{
-		zone = *lists[i];
+		zone = *zone_list_for((t_zone_type)i);
 		while (zone)
 		{
 			found = validate_in_zone(zone, block, ptr);

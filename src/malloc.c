@@ -3,7 +3,7 @@
 t_heap			g_heap = {0}; // {0} is a way to initialize the structure with all zeros
 pthread_mutex_t	g_malloc_mutex = PTHREAD_MUTEX_INITIALIZER; // PTHREAD_MUTEX_INITIALIZER is a way to initialize the mutex with all zeros
 
-static t_zone	**zone_list_for(t_zone_type type)
+t_zone	**zone_list_for(t_zone_type type)
 {
 	if (type == ZONE_TINY)
 		return (&g_heap.tiny); // return the address of the tiny zone
