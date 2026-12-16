@@ -113,12 +113,11 @@ void	debug_on_alloc(void *ptr, size_t size)
 	g_heap.debug.history_index++;
 }
 
-void	debug_on_free(void *ptr, size_t size)
+void	debug_on_free(void *ptr)
 {
 	size_t	i;
 
-	(void)size;
-	if (!g_heap.debug.stack || !ptr) // if stack trace is not enabled or pointer is NULL, return
+	if (!g_heap.debug.stack || !ptr)
 		return ;
 	i = 0;
 	while (i < HISTORY_SIZE)

@@ -19,7 +19,7 @@ void	free_unlocked(void *ptr)
 		debug_abort("double free");
 		return ;
 	}
-	debug_on_free(ptr, block->size);
+	debug_on_free(ptr);
 	debug_scribble_free(ptr, block->size);
 	block->free = 1;
 	coalesce_block(block);
