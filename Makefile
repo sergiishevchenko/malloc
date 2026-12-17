@@ -29,7 +29,14 @@ TEST_BINS	= tests/test_basic \
 			  tests/test_threads \
 			  tests/test_coalesce \
 			  tests/test_audit \
-			  tests/test_bonuses
+			  tests/test_bonuses \
+			  tests/test0 \
+			  tests/test1 \
+			  tests/test2 \
+			  tests/test3 \
+			  tests/test4 \
+			  tests/test5 \
+			  tests/test6
 
 GREEN		= \033[1;32m
 CYAN		= \033[1;36m
