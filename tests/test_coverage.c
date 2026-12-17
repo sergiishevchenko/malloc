@@ -115,6 +115,45 @@ static void	test_coalesce_null(void)
 	ok(b == NULL, "coalesce_block(NULL) returns NULL");
 }
 
+static void	test_double_free(void)
+{
+	void	*p;
+
+	section("double free handling");
+	p = malloc(64);
+	ok(p != NULL, "malloc(64) for double-free test");
+	free(p);
+	free(p);
+	ok(1, "double free did not crash (no abort mode)");
+	p = malloc(64);
+	ok(p != NULL, "malloc after double free still works");
+	free(p);
+}
+
+static void	test_double_free_abort(void)
+{
+	pid_t	pid;
+	int		status;
+
+	section("double free with FT_MALLOC_ABORT=1");
+	pid = fork();
+	if (pid == 0)
+	{
+		setenv("FT_MALLOC_ABORT", "1", 1);
+		g_heap.debug.initialized = 0;
+		debug_init();
+		{
+			void *p = malloc(64);
+			free(p);
+			free(p);
+		}
+		_exit(0);
+	}
+	waitpid(pid, &status, 0);
+	ok(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT,
+		"double free triggers SIGABRT with ABORT=1");
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -127,6 +166,8 @@ int	main(void)
 	test_zone_size_for();
 	test_find_block_null();
 	test_coalesce_null();
+	test_double_free();
+	test_double_free_abort();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
