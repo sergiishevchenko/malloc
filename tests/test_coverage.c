@@ -250,6 +250,81 @@ static void	test_realloc_cannot_merge(void)
 	free(c);
 }
 
+static void	test_realloc_null_and_zero(void)
+{
+	void	*p;
+	void	*q;
+
+	section("realloc edge cases: NULL and zero");
+	p = realloc(NULL, 64);
+	ok(p != NULL, "realloc(NULL, 64) acts as malloc");
+	ok((uintptr_t)p % 16 == 0, "realloc(NULL, 64) aligned");
+	q = realloc(p, 0);
+	ok(q == NULL, "realloc(ptr, 0) returns NULL (frees ptr)");
+	p = malloc(32);
+	q = realloc(p, 0);
+	ok(q == NULL, "realloc(valid, 0) returns NULL");
+}
+
+static void	test_realloc_large_data_integrity(void)
+{
+	char	*p;
+	int		i;
+	int		intact;
+
+	section("realloc large data integrity");
+	p = (char *)malloc(4096);
+	ok(p != NULL, "malloc(4096) LARGE");
+	i = 0;
+	while (i < 4096)
+	{
+		p[i] = (char)(i % 251);
+		i++;
+	}
+	p = (char *)realloc(p, 8192);
+	ok(p != NULL, "realloc(4096 → 8192) succeeds");
+	intact = 1;
+	i = 0;
+	while (i < 4096)
+	{
+		if (p[i] != (char)(i % 251))
+		{
+			intact = 0;
+			break ;
+		}
+		i++;
+	}
+	ok(intact, "all 4096 bytes preserved after realloc grow");
+	free(p);
+}
+
+static void	test_many_realloc_grow(void)
+{
+	char	*p;
+	size_t	sz;
+	int		ok_flag;
+
+	section("progressive realloc growth");
+	sz = 16;
+	p = (char *)malloc(sz);
+	ok(p != NULL, "initial malloc(16)");
+	memset(p, 'G', sz);
+	ok_flag = 1;
+	while (sz < 8192)
+	{
+		sz *= 2;
+		p = (char *)realloc(p, sz);
+		if (!p)
+		{
+			ok_flag = 0;
+			break ;
+		}
+	}
+	ok(ok_flag, "progressive realloc 16→8192 all succeed");
+	ok(p[0] == 'G' && p[15] == 'G', "original 16 bytes preserved");
+	free(p);
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -269,6 +344,9 @@ int	main(void)
 	test_invalid_realloc();
 	test_realloc_inplace_merge();
 	test_realloc_cannot_merge();
+	test_realloc_null_and_zero();
+	test_realloc_large_data_integrity();
+	test_many_realloc_grow();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
