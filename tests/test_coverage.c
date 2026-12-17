@@ -497,6 +497,38 @@ static void	test_free_order_independence(void)
 	free(a);
 }
 
+static void	test_scribble_on_free(void)
+{
+	unsigned char	*p;
+	int				all_55;
+	int				i;
+
+	section("scribble 0x55 on free verification");
+	setenv("FT_MALLOC_SCRIBBLE", "1", 1);
+	g_heap.debug.initialized = 0;
+	debug_init();
+	p = (unsigned char *)malloc(64);
+	ok(p != NULL, "malloc(64) for scribble test");
+	ok(p[0] == 0xAA && p[63] == 0xAA, "alloc scribbled 0xAA");
+	memset(p, 'X', 64);
+	free(p);
+	all_55 = 1;
+	i = 0;
+	while (i < 64)
+	{
+		if (p[i] != 0x55)
+		{
+			all_55 = 0;
+			break ;
+		}
+		i++;
+	}
+	ok(all_55, "free scribbled entire block with 0x55");
+	unsetenv("FT_MALLOC_SCRIBBLE");
+	g_heap.debug.initialized = 0;
+	debug_init();
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -525,6 +557,7 @@ int	main(void)
 	test_zone_is_empty_fn();
 	test_push_zone_ordering();
 	test_free_order_independence();
+	test_scribble_on_free();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
