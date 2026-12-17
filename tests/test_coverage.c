@@ -325,6 +325,101 @@ static void	test_many_realloc_grow(void)
 	free(p);
 }
 
+static void	test_zone_reclaim(void)
+{
+	void	*ptrs[200];
+	t_zone	*list_before;
+	t_zone	*list_after;
+	int		i;
+	int		zones_before;
+	int		zones_after;
+	t_zone	*z;
+
+	section("zone reclaim after freeing all blocks");
+	i = 0;
+	while (i < 200)
+	{
+		ptrs[i] = malloc(64);
+		i++;
+	}
+	ok(ptrs[199] != NULL, "200 TINY allocations succeed");
+	list_before = *zone_list_for(ZONE_TINY);
+	zones_before = 0;
+	z = list_before;
+	while (z)
+	{
+		zones_before++;
+		z = z->next;
+	}
+	ok(zones_before >= 2, "at least 2 TINY zones created");
+	i = 0;
+	while (i < 200)
+	{
+		free(ptrs[i]);
+		i++;
+	}
+	list_after = *zone_list_for(ZONE_TINY);
+	zones_after = 0;
+	z = list_after;
+	while (z)
+	{
+		zones_after++;
+		z = z->next;
+	}
+	ok(zones_after < zones_before,
+		"TINY zones reclaimed after freeing all blocks");
+	ok(zones_after == 1,
+		"exactly 1 TINY zone preserved (last zone kept alive)");
+}
+
+static void	test_large_zone_reclaim(void)
+{
+	void	*p;
+	t_zone	*before;
+	t_zone	*after;
+
+	section("LARGE zone reclaim");
+	p = malloc(SMALL_MAX + 1);
+	ok(p != NULL, "LARGE allocation succeeds");
+	before = *zone_list_for(ZONE_LARGE);
+	ok(before != NULL, "LARGE zone exists after malloc");
+	free(p);
+	after = *zone_list_for(ZONE_LARGE);
+	ok(after == NULL, "LARGE zone unmapped after free (no last-zone rule)");
+}
+
+static void	test_last_zone_preserved(void)
+{
+	void	*p;
+	t_zone	*z;
+
+	section("last TINY/SMALL zone preserved when empty");
+	p = malloc(64);
+	free(p);
+	z = *zone_list_for(ZONE_TINY);
+	ok(z != NULL, "last TINY zone still alive after all blocks freed");
+	ok(z->next == NULL, "only one TINY zone remains");
+	ok(zone_is_empty(z), "the remaining zone is empty");
+	p = malloc(200);
+	free(p);
+	z = *zone_list_for(ZONE_SMALL);
+	ok(z != NULL, "last SMALL zone still alive after all blocks freed");
+}
+
+static void	test_zone_is_empty_fn(void)
+{
+	void	*p;
+	t_zone	*z;
+
+	section("zone_is_empty function");
+	p = malloc(64);
+	z = *zone_list_for(ZONE_TINY);
+	ok(z != NULL, "TINY zone exists");
+	ok(!zone_is_empty(z), "zone not empty with active allocation");
+	free(p);
+	ok(zone_is_empty(z), "zone empty after freeing all blocks");
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -347,6 +442,10 @@ int	main(void)
 	test_realloc_null_and_zero();
 	test_realloc_large_data_integrity();
 	test_many_realloc_grow();
+	test_zone_reclaim();
+	test_large_zone_reclaim();
+	test_last_zone_preserved();
+	test_zone_is_empty_fn();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
