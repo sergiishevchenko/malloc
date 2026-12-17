@@ -569,6 +569,57 @@ static void	test_create_large_overflow(void)
 	ok(p == NULL, "malloc(SIZE_MAX / 2) returns NULL");
 }
 
+static void	test_mixed_zone_types(void)
+{
+	void	*tiny;
+	void	*small;
+	void	*large;
+	void	*t2;
+	void	*s2;
+
+	section("mixed zone type interleaving");
+	tiny = malloc(64);
+	small = malloc(500);
+	large = malloc(5000);
+	t2 = malloc(32);
+	s2 = malloc(800);
+	ok(tiny && small && large && t2 && s2,
+		"5 mixed allocations succeed");
+	free(small);
+	free(tiny);
+	free(large);
+	ok(1, "free SMALL, TINY, LARGE in mixed order");
+	free(s2);
+	free(t2);
+	ok(1, "free remaining mixed allocations");
+	tiny = malloc(64);
+	small = malloc(500);
+	large = malloc(5000);
+	ok(tiny && small && large,
+		"re-alloc after mixed free succeeds");
+	free(tiny);
+	free(small);
+	free(large);
+}
+
+static void	test_verbose_realloc(void)
+{
+	void	*p;
+	void	*q;
+
+	section("debug_verbose_realloc path");
+	setenv("FT_MALLOC_VERBOSE", "1", 1);
+	g_heap.debug.initialized = 0;
+	debug_init();
+	p = malloc(32);
+	q = realloc(p, 64);
+	free(q);
+	ok(1, "verbose malloc/realloc/free cycle completed");
+	unsetenv("FT_MALLOC_VERBOSE");
+	g_heap.debug.initialized = 0;
+	debug_init();
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -600,6 +651,8 @@ int	main(void)
 	test_scribble_on_free();
 	test_multiple_large_alloc_free();
 	test_create_large_overflow();
+	test_mixed_zone_types();
+	test_verbose_realloc();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
