@@ -94,6 +94,27 @@ static void	test_zone_size_for(void)
 		"SMALL zone fits ≥ 100 slots");
 }
 
+static void	test_find_block_null(void)
+{
+	t_block	*b;
+	t_zone	*z;
+
+	section("find_block with NULL");
+	b = find_block(NULL, NULL);
+	ok(b == NULL, "find_block(NULL, NULL) returns NULL");
+	b = find_block(NULL, &z);
+	ok(b == NULL, "find_block(NULL, &zone) returns NULL");
+}
+
+static void	test_coalesce_null(void)
+{
+	t_block	*b;
+
+	section("coalesce_block(NULL)");
+	b = coalesce_block(NULL);
+	ok(b == NULL, "coalesce_block(NULL) returns NULL");
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -104,6 +125,8 @@ int	main(void)
 	test_zone_type_boundaries();
 	test_zone_list_for();
 	test_zone_size_for();
+	test_find_block_null();
+	test_coalesce_null();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
