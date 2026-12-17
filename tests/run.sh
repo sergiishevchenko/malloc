@@ -91,6 +91,7 @@ compile_linked tests/test_threads tests/test_threads.c
 compile_linked tests/test_coalesce tests/test_coalesce.c
 compile_linked tests/test_audit tests/test_audit.c
 compile_linked tests/test_bonuses tests/test_bonuses.c
+compile_linked tests/test_coverage tests/test_coverage.c
 
 compile_linked tests/test0 tests/test0.c
 compile_linked tests/test1 tests/test1.c
@@ -114,6 +115,9 @@ banner "test_audit (mandatory)"
 
 banner "test_bonuses"
 ./tests/test_bonuses
+
+banner "test_coverage (gap audit)"
+./tests/test_coverage
 
 banner "debug verbose"
 FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 FT_MALLOC_STACK=1 \
