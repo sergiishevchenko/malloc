@@ -65,6 +65,35 @@ static void	test_zone_type_boundaries(void)
 	ok(zone_type_for_size(1000000) == ZONE_LARGE, "size 1M → LARGE");
 }
 
+static void	test_zone_list_for(void)
+{
+	section("zone_list_for correctness");
+	ok(zone_list_for(ZONE_TINY) == &g_heap.tiny,
+		"zone_list_for(TINY) == &g_heap.tiny");
+	ok(zone_list_for(ZONE_SMALL) == &g_heap.small,
+		"zone_list_for(SMALL) == &g_heap.small");
+	ok(zone_list_for(ZONE_LARGE) == &g_heap.large,
+		"zone_list_for(LARGE) == &g_heap.large");
+}
+
+static void	test_zone_size_for(void)
+{
+	size_t	page;
+	size_t	tz;
+	size_t	sz;
+
+	section("zone_size_for correctness");
+	page = get_page_size();
+	tz = zone_size_for(ZONE_TINY);
+	sz = zone_size_for(ZONE_SMALL);
+	ok(tz % page == 0, "TINY zone size page-aligned");
+	ok(sz % page == 0, "SMALL zone size page-aligned");
+	ok(tz >= sizeof(t_zone) + 100 * (sizeof(t_block) + TINY_MAX),
+		"TINY zone fits ≥ 100 slots");
+	ok(sz >= sizeof(t_zone) + 100 * (sizeof(t_block) + SMALL_MAX),
+		"SMALL zone fits ≥ 100 slots");
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -73,6 +102,8 @@ int	main(void)
 	printf("%s%s=== COVERAGE AUDIT ===%s\n", B, Y, R);
 	test_align_size();
 	test_zone_type_boundaries();
+	test_zone_list_for();
+	test_zone_size_for();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
