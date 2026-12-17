@@ -420,6 +420,83 @@ static void	test_zone_is_empty_fn(void)
 	ok(zone_is_empty(z), "zone empty after freeing all blocks");
 }
 
+static void	test_push_zone_ordering(void)
+{
+	void	*a;
+	void	*b;
+	void	*arr[200];
+	t_zone	*z;
+	t_zone	*prev;
+	int		ordered;
+	int		i;
+
+	section("push_zone address ordering");
+	i = 0;
+	while (i < 200)
+	{
+		arr[i] = malloc(64);
+		i++;
+	}
+	z = *zone_list_for(ZONE_TINY);
+	ordered = 1;
+	prev = NULL;
+	while (z)
+	{
+		if (prev && (uintptr_t)z < (uintptr_t)prev)
+		{
+			ordered = 0;
+			break ;
+		}
+		prev = z;
+		z = z->next;
+	}
+	ok(ordered, "TINY zones are address-ordered");
+	i = 0;
+	while (i < 200)
+	{
+		free(arr[i]);
+		i++;
+	}
+	(void)a;
+	(void)b;
+}
+
+static void	test_free_order_independence(void)
+{
+	void	*a;
+	void	*b;
+	void	*c;
+	void	*d;
+	void	*e;
+
+	section("free order independence");
+	a = malloc(32);
+	b = malloc(32);
+	c = malloc(32);
+	d = malloc(32);
+	e = malloc(32);
+	free(c);
+	free(a);
+	free(e);
+	free(b);
+	free(d);
+	ok(1, "free in random order (c,a,e,b,d) no crash");
+	a = malloc(32);
+	b = malloc(32);
+	c = malloc(32);
+	d = malloc(32);
+	e = malloc(32);
+	free(e);
+	free(d);
+	free(c);
+	free(b);
+	free(a);
+	ok(1, "free in reverse order no crash");
+	a = malloc(160);
+	ok(a != NULL, "alloc after all freed in various orders");
+	free(a);
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -446,6 +523,8 @@ int	main(void)
 	test_large_zone_reclaim();
 	test_last_zone_preserved();
 	test_zone_is_empty_fn();
+	test_push_zone_ordering();
+	test_free_order_independence();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
