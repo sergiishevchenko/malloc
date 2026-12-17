@@ -154,6 +154,43 @@ static void	test_double_free_abort(void)
 		"double free triggers SIGABRT with ABORT=1");
 }
 
+static void	test_invalid_free(void)
+{
+	volatile void	*bad;
+	void			*p;
+
+	section("invalid free handling");
+	bad = (void *)0x42;
+	free((void *)bad);
+	ok(1, "free(0x42) did not crash");
+	p = malloc(64);
+	bad = (char *)p + 5;
+	free((void *)bad);
+	ok(1, "free(ptr+5) did not crash");
+	free(p);
+}
+
+static void	test_invalid_free_abort(void)
+{
+	pid_t	pid;
+	int		status;
+
+	section("invalid free with FT_MALLOC_ABORT=1");
+	pid = fork();
+	if (pid == 0)
+	{
+		volatile void *bad = (void *)0x42;
+		setenv("FT_MALLOC_ABORT", "1", 1);
+		g_heap.debug.initialized = 0;
+		debug_init();
+		free((void *)bad);
+		_exit(0);
+	}
+	waitpid(pid, &status, 0);
+	ok(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT,
+		"invalid free triggers SIGABRT with ABORT=1");
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -168,6 +205,8 @@ int	main(void)
 	test_coalesce_null();
 	test_double_free();
 	test_double_free_abort();
+	test_invalid_free();
+	test_invalid_free_abort();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
