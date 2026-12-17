@@ -54,6 +54,17 @@ static void	test_align_size(void)
 		"align_size(SIZE_MAX-15) ok (exact alignment)");
 }
 
+static void	test_zone_type_boundaries(void)
+{
+	section("zone_type_for_size boundaries");
+	ok(zone_type_for_size(1) == ZONE_TINY, "size 1 → TINY");
+	ok(zone_type_for_size(TINY_MAX) == ZONE_TINY, "size 128 → TINY");
+	ok(zone_type_for_size(TINY_MAX + 1) == ZONE_SMALL, "size 129 → SMALL");
+	ok(zone_type_for_size(SMALL_MAX) == ZONE_SMALL, "size 1024 → SMALL");
+	ok(zone_type_for_size(SMALL_MAX + 1) == ZONE_LARGE, "size 1025 → LARGE");
+	ok(zone_type_for_size(1000000) == ZONE_LARGE, "size 1M → LARGE");
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -61,6 +72,7 @@ int	main(void)
 	setvbuf(stdout, NULL, _IONBF, 0);
 	printf("%s%s=== COVERAGE AUDIT ===%s\n", B, Y, R);
 	test_align_size();
+	test_zone_type_boundaries();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
