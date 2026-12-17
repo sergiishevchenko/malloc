@@ -191,6 +191,20 @@ static void	test_invalid_free_abort(void)
 		"invalid free triggers SIGABRT with ABORT=1");
 }
 
+static void	test_invalid_realloc(void)
+{
+	void	*p;
+	void	*r;
+
+	section("invalid realloc handling");
+	p = malloc(64);
+	r = realloc((char *)p + 5, 100);
+	ok(r == NULL, "realloc(ptr+5, 100) returns NULL");
+	free(p);
+	r = realloc((void *)0x42, 100);
+	ok(r == NULL, "realloc(0x42, 100) returns NULL");
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -207,6 +221,7 @@ int	main(void)
 	test_double_free_abort();
 	test_invalid_free();
 	test_invalid_free_abort();
+	test_invalid_realloc();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
