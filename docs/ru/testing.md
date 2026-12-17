@@ -222,7 +222,12 @@ FT_MALLOC_NOCOLOR=1 ./tests/test_audit
 
 ## Дополнительный чеклист (test0–test6)
 
-Ниже — расширенная проверка проекта. Файлы `test0.c` … `test6.c` и скрипты `run_linux.sh` / `run_mac.sh` обычно лежат во вложениях к subject; в репозитории их может не быть.
+Ниже — расширенная проверка проекта. Файлы `test0.c` … `test6.c` и скрипты `run_linux.sh` / `run_mac.sh` обычно лежат во вложениях к subject.
+
+В этом репозитории копии `tests/test0.c` … `tests/test6.c` взяты из публичных зеркал тех же correction-кейсов:
+
+- https://github.com/0x050f/malloc (`tests/`)
+- https://github.com/gbersac/malloc-42 (`test/`)
 
 Цель проекта: *реализовать механизм динамического выделения памяти*. Если preliminary не пройден — дальше идти нет смысла.
 
