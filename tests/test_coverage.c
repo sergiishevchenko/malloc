@@ -529,6 +529,46 @@ static void	test_scribble_on_free(void)
 	debug_init();
 }
 
+static void	test_multiple_large_alloc_free(void)
+{
+	void	*ptrs[10];
+	int		i;
+	int		all_ok;
+
+	section("multiple LARGE alloc/free");
+	all_ok = 1;
+	i = 0;
+	while (i < 10)
+	{
+		ptrs[i] = malloc(SMALL_MAX + 1 + (size_t)(i * 4096));
+		if (!ptrs[i])
+			all_ok = 0;
+		i++;
+	}
+	ok(all_ok, "10 LARGE allocations succeed");
+	i = 0;
+	while (i < 10)
+	{
+		free(ptrs[i]);
+		i++;
+	}
+	ok(*zone_list_for(ZONE_LARGE) == NULL,
+		"all LARGE zones unmapped after free");
+}
+
+static void	test_create_large_overflow(void)
+{
+	void	*p;
+
+	section("create_large_zone overflow protection");
+	p = malloc(SIZE_MAX);
+	ok(p == NULL, "malloc(SIZE_MAX) returns NULL");
+	p = malloc(SIZE_MAX - 100);
+	ok(p == NULL, "malloc(SIZE_MAX - 100) returns NULL");
+	p = malloc(SIZE_MAX / 2);
+	ok(p == NULL, "malloc(SIZE_MAX / 2) returns NULL");
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -558,6 +598,8 @@ int	main(void)
 	test_push_zone_ordering();
 	test_free_order_independence();
 	test_scribble_on_free();
+	test_multiple_large_alloc_free();
+	test_create_large_overflow();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
