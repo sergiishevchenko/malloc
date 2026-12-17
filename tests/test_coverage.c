@@ -205,6 +205,51 @@ static void	test_invalid_realloc(void)
 	ok(r == NULL, "realloc(0x42, 100) returns NULL");
 }
 
+static void	test_realloc_inplace_merge(void)
+{
+	void	*a;
+	void	*b;
+	void	*c;
+	void	*grown;
+
+	section("realloc in-place merge with next free block");
+	a = malloc(32);
+	b = malloc(32);
+	c = malloc(32);
+	memset(a, 'A', 32);
+	memset(b, 'B', 32);
+	memset(c, 'C', 32);
+	free(b);
+	grown = realloc(a, 80);
+	ok(grown == a, "realloc merged with next free block in-place");
+	ok(((char *)grown)[0] == 'A' && ((char *)grown)[31] == 'A',
+		"realloc in-place preserves original data");
+	free(grown);
+	free(c);
+}
+
+static void	test_realloc_cannot_merge(void)
+{
+	void	*a;
+	void	*b;
+	void	*c;
+	void	*grown;
+
+	section("realloc forces new alloc when next block is used");
+	a = malloc(32);
+	b = malloc(32);
+	c = malloc(32);
+	memset(a, 'Z', 32);
+	grown = realloc(a, 500);
+	ok(grown != NULL, "realloc to larger size succeeds");
+	ok(grown != a, "realloc moved to new location (next block occupied)");
+	ok(((char *)grown)[0] == 'Z' && ((char *)grown)[31] == 'Z',
+		"realloc preserves data after move");
+	free(grown);
+	free(b);
+	free(c);
+}
+
 int	main(void)
 {
 	g_fail = 0;
@@ -222,6 +267,8 @@ int	main(void)
 	test_invalid_free();
 	test_invalid_free_abort();
 	test_invalid_realloc();
+	test_realloc_inplace_merge();
+	test_realloc_cannot_merge();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
