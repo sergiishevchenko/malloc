@@ -259,7 +259,7 @@ thread A:  [lock … malloc_unlocked … unlock]
 thread B:       waits …………… [lock … free_unlocked … unlock]
 ```
 
-From the outside the program is multithreaded: UI, workers, `test_threads` — everything runs.  
+From the outside the program is multithreaded: UI, workers, `test_bonuses` — everything runs.  
 **Inside the heap** `malloc` / `free` / `realloc` / `show_*` operations are lined up in one sequence.
 
 ### 3.2. What exactly is serialized in ft_malloc
@@ -486,7 +486,7 @@ The project chose a **coarse-grained** approach: one mutex for the whole heap.
 - simple to implement and explain;
 - no lock ordering among several locks → easier to avoid deadlock;
 - correct for TINY/SMALL/LARGE and debug at once;
-- passes `tests/test_threads.c` well.
+- passes `tests/test_bonuses.c` well.
 
 ### Cons
 
@@ -544,7 +544,7 @@ MUST NOT:
 
 ## 13. Relation to tests
 
-`tests/test_threads.c` and part of `test_bonuses.c` create several `pthread_create`s and hammer allocate/free at once. If you remove the mutex or forget lock on one path, the test often crashes or starts “flapping” with flaky errors.
+`tests/test_bonuses.c` creates several `pthread_create`s and hammers allocate/free at once. If you remove the mutex or forget lock on one path, the test often crashes or starts “flapping” with flaky errors.
 
 This is not a formal proof of correctness, but a smoke test specifically for the global lock.
 
