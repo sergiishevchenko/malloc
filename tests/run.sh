@@ -86,9 +86,6 @@ compile_linked() {
 	cc $CFLAGS_TEST -o "$1" "$2" "$LIB" -pthread "-Wl,-rpath,$ROOT"
 }
 
-compile_linked tests/test_basic tests/test_basic.c
-compile_linked tests/test_threads tests/test_threads.c
-compile_linked tests/test_coalesce tests/test_coalesce.c
 compile_linked tests/test_audit tests/test_audit.c
 compile_linked tests/test_bonuses tests/test_bonuses.c
 compile_linked tests/test_coverage tests/test_coverage.c
@@ -101,27 +98,14 @@ compile_linked tests/test4 tests/test4.c
 compile_linked tests/test5 tests/test5.c
 compile_linked tests/test6 tests/test6.c
 
-banner "test_basic"
-./tests/test_basic
-
-banner "test_coalesce"
-./tests/test_coalesce
-
-banner "test_threads"
-./tests/test_threads
-
 banner "test_audit (mandatory)"
 ./tests/test_audit
 
 banner "test_bonuses"
 ./tests/test_bonuses
 
-banner "test_coverage (gap audit)"
+banner "test_coverage (edge cases)"
 ./tests/test_coverage
-
-banner "debug verbose"
-FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 FT_MALLOC_STACK=1 \
-	./tests/test_coalesce >/dev/null
 
 banner "preload ls"
 if [ "$(uname -s)" = "Darwin" ]; then

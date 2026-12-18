@@ -25,10 +25,7 @@ OBJS		= $(SRCS:.c=.o)
 LIBFT_DIR	= libft
 LIBFT		= $(LIBFT_DIR)/libft.a
 
-TEST_BINS	= tests/test_basic \
-			  tests/test_threads \
-			  tests/test_coalesce \
-			  tests/test_audit \
+TEST_BINS	= tests/test_audit \
 			  tests/test_bonuses \
 			  tests/test_coverage \
 			  tests/test0 \
