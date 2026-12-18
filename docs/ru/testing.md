@@ -183,7 +183,7 @@ FT_MALLOC_NOCOLOR=1 ./tests/test_audit
 | Репозиторий не пустой | Есть исходники проекта |
 | Author file | Валидный `author` / `auteur` |
 | Makefile | Есть правила: минимум `all`, `clean`, `fclean`, `re` (у нас ещё `test`) |
-| Norminette | Без ошибок (Norminette authoritative) |
+| Чистый код | Subject: «clean code even without the norm. If it's ugly, you will get 0» |
 | Нет читерства | Только разрешённые функции (`mmap`, `munmap`, `getpagesize`/`sysconf`, `write`, pthread…). Нельзя звать libc `malloc` |
 | Глобалы | Разрешены **2**: управление аллокациями + thread-safe (у нас `g_heap` и `g_malloc_mutex`) |
 
