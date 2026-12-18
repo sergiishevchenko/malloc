@@ -28,68 +28,19 @@ make fclean
 ## Что происходит при `make test`
 
 1. Собирается shared library `libft_malloc_<hosttype>.so` и symlink `libft_malloc.so`.
-2. Компилируются пять тестовых программ из `tests/*.c`.
-3. Они запускаются по очереди.
-4. Дополнительно проверяется debug-режим и preload обычной команды `ls`.
+2. Компилируются тестовые программы из `tests/*.c`.
+3. Запускаются три сьюта: mandatory, бонусы, edge cases. Каждая проверка живёт только в одном из них.
+4. Дополнительно — preload обычной команды `ls` и correction-кейсы `test0`–`test6`.
 
-Файлы без расширения (`tests/test_basic` и т.п.) — это **собранные бинарники**, не дубликаты исходников. Их удаляет `make fclean`.
+Файлы без расширения (`tests/test_audit` и т.п.) — это **собранные бинарники**, не дубликаты исходников. Их удаляет `make fclean`.
 
 ---
 
 ## Проверки по одной
 
-### 1. `test_basic` — базовый smoke
+### 1. `test_audit` — обязательная часть (mandatory)
 
-**Зачем:** быстро убедиться, что `malloc` / `free` / `realloc` и дампы вообще работают.
-
-**Что проверяет:**
-
-| Проверка | Смысл |
-|----------|--------|
-| `malloc(0)` | Возвращает не-NULL (в этой реализации как минимум 1 байт) |
-| Выравнивание на 16 | Указатель кратен 16 |
-| `free(NULL)` | Безопасный no-op |
-| TINY / SMALL / LARGE | Разные размеры попадают в разные зоны |
-| `realloc` grow/shrink | Увеличение и уменьшение, данные сохраняются |
-| `realloc(NULL, n)` | Эквивалент `malloc(n)` |
-| `realloc(ptr, 0)` | Эквивалент `free`, возвращает `NULL` |
-| `show_alloc_mem` / `_ex` | Дампы не падают |
-| Много tiny alloc/free | Нет утечек/крашей на повторах и >100 аллокаций |
-
----
-
-### 2. `test_coalesce` — склейка свободных блоков
-
-**Зачем:** проверить, что после `free` соседние дыры объединяются и место переиспользуется.
-
-**Что делает:**
-
-1. Выделяет три блока подряд `A B C`.
-2. Освобождает средний `B`.
-3. Снова выделяет блок того же размера — желательно получить тот же адрес (`B` переиспользован).
-4. Освобождает соседей и выделяет больший кусок — это должно сработать после coalesce.
-5. Печатает `show_alloc_mem`.
-
-Если адрес не совпал — может быть `NOTE` (не всегда fatal), но большой alloc после склейки должен пройти.
-
----
-
-### 3. `test_threads` — потокобезопасность
-
-**Зачем:** убедиться, что мьютекс вокруг `malloc`/`free`/`realloc` работает.
-
-**Что делает:**
-
-- 8 потоков;
-- каждый делает ~500 `malloc`, потом `realloc`, потом `free` случайных размеров.
-
-**Успех:** процесс не упал, потоки завершились. Падение / зависание = гонка или порча кучи.
-
----
-
-### 4. `test_audit` — обязательный аудит (mandatory)
-
-**Зачем:** ближайшая к subject проверка: геометрия зон, alignment, API, зоны, coalesce, дампы.
+**Зачем:** только то, что требует mandatory-часть subject: геометрия зон, alignment, API, `show_alloc_mem`.
 
 **Секции:**
 
@@ -101,38 +52,33 @@ make fclean
 | realloc semantics | grow / shrink / `NULL` / size 0 + сохранность данных |
 | LARGE | Большие alloc + free (через `munmap`) |
 | Zone expansion | 200 TINY / 150 SMALL — нужна вторая зона |
-| Coalesce | Освобождённый слот переиспользуется; большой блок после склейки |
-| show_alloc_mem(_ex) | Визуальный вывод без краша |
+| show_alloc_mem | Визуальный вывод без краша |
 
 В конце: `ALL CHECKS PASSED` или число failed.
 
 ---
 
-### 5. `test_bonuses` — бонусы
+### 2. `test_bonuses` — бонусная часть
 
-**Зачем:** то, что сверх минимума subject.
+**Зачем:** только бонусы subject.
 
 | Секция | Смысл |
 |--------|--------|
-| thread-safe | 4 потока alloc/free без краша |
-| defragmentation | После free соседей большой alloc возможен |
-| FT_MALLOC_SCRIBBLE | После alloc память = `0xAA` |
+| thread-safe | 8 потоков × 500 malloc/realloc/free без краша |
+| defragmentation | Освобождённый слот переиспользуется; склеенные соседи обслуживают больший alloc на том же месте |
+| FT_MALLOC_SCRIBBLE | Alloc → `0xAA`, free → `0x55` по всему блоку |
 | show_alloc_mem_ex + STACK | Расширенный дамп + история с адресом caller |
-| overflow | `malloc(SIZE_MAX)` и близкие → `NULL`, без краша |
+| FT_MALLOC_VERBOSE | Лог malloc / realloc / free |
 
 ---
 
-### 6. Debug verbose (в `run.sh`)
+### 3. `test_coverage` — edge cases
 
-```sh
-FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 FT_MALLOC_STACK=1 ./tests/test_coalesce
-```
-
-**Зачем:** env-флаги включаются и не ломают обычный сценарий. Вывод глушится (`>/dev/null`), важен сам факт успешного прогона.
+**Зачем:** то, что не покрыто ни mandatory, ни бонусами: внутренние функции (`align_size`, `zone_type_for_size`, `find_block`, `zone_is_empty`), invalid / double free (в т.ч. `FT_MALLOC_ABORT=1` → `SIGABRT`), пути `realloc` (in-place merge, перенос), возврат зон ОС, overflow `malloc(SIZE_MAX)`.
 
 ---
 
-### 7. Preload `ls` / `ls -l`
+### 4. Preload `ls` / `ls -l`
 
 **Зачем:** smoke на реальной программе. `ls` внутри вызывает системный `malloc`; preload подменяет его на твой.
 
@@ -163,17 +109,17 @@ LD_PRELOAD=./libft_malloc.so ls
 После `make`:
 
 ```sh
-cc -Wall -Wextra -Werror -Iincludes -o tests/test_basic tests/test_basic.c \
+cc -Wall -Wextra -Werror -Iincludes -o tests/test_audit tests/test_audit.c \
 	./libft_malloc.so -pthread -Wl,-rpath,"$PWD"
-./tests/test_basic
+./tests/test_audit
 ```
 
-Аналогично для `test_coalesce`, `test_threads`, `test_audit`, `test_bonuses`.
+Аналогично для `test_bonuses`, `test_coverage`.
 
 С debug:
 
 ```sh
-FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 ./tests/test_basic
+FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 ./tests/test2
 ```
 
 Без цветов:
@@ -204,7 +150,6 @@ FT_MALLOC_NOCOLOR=1 ./tests/test_audit
 |----------|------------|
 | `✓` / `OK` / `ALL CHECKS PASSED` | Проверка прошла |
 | `✗` / `FAIL` | Конкретный assert не прошёл |
-| `NOTE` в coalesce | Адрес переиспользования другой — не всегда ошибка |
 | Segfault / abort | Порча кучи, invalid free, баг в split/coalesce/mutex |
 | Preload `ls` упал | Подмена malloc ломает реальную libc-программу |
 

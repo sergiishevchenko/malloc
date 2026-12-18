@@ -139,11 +139,9 @@ Runs:
 
 | Suite | Covers |
 |-------|--------|
-| `test_basic` | Tiny / small / large paths, alignment, dumps |
-| `test_coalesce` | Free merge behaviour |
-| `test_threads` | Concurrent allocate / free |
-| `test_audit` | Mandatory API / behaviour checks |
-| `test_bonuses` | Extended dump / debug features |
+| `test_audit` | Mandatory part: zones, alignment, API, `show_alloc_mem` |
+| `test_bonuses` | Bonus part: threads, defragmentation, `show_alloc_mem_ex`, debug env |
+| `test_coverage` | Internal helpers, invalid / double free, realloc paths, zone reclaim |
 | `test0`–`test6` | Page-reclaim / realloc / dump correction cases |
 | preload `ls` | Real-world smoke test |
 
@@ -152,7 +150,7 @@ Runs:
 - https://github.com/0x050f/malloc (`tests/`)
 - https://github.com/gbersac/malloc-42 (`test/`)
 
-Verbose + scribble during coalesce (slot reuse visible in the log):
+Verbose log (slot reuse visible after free):
 
 ![FT_MALLOC_VERBOSE](docs/images/verbose.png)
 
@@ -171,7 +169,7 @@ Set to `1` to enable:
 Example:
 
 ```sh
-FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 ./tests/test_coalesce
+FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 ./tests/test2
 ```
 
 ## Limits (this implementation)
