@@ -1,15 +1,15 @@
 #include "ft_malloc.h"
 
-t_heap			g_heap = {0}; // {0} is a way to initialize the structure with all zeros
-pthread_mutex_t	g_malloc_mutex = PTHREAD_MUTEX_INITIALIZER; // PTHREAD_MUTEX_INITIALIZER is a way to initialize the mutex with all zeros
+t_heap			g_heap = {0};
+pthread_mutex_t	g_malloc_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 t_zone	**zone_list_for(t_zone_type type)
 {
 	if (type == ZONE_TINY)
-		return (&g_heap.tiny); // return the address of the tiny zone
+		return (&g_heap.tiny);
 	if (type == ZONE_SMALL)
-		return (&g_heap.small); // the address of the small zone
-	return (&g_heap.large); // the address of the large zone
+		return (&g_heap.small);
+	return (&g_heap.large);
 }
 
 static void	*claim_block(t_block *block, size_t size)

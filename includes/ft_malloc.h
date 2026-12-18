@@ -1,7 +1,7 @@
 #ifndef FT_MALLOC_H
 # define FT_MALLOC_H
 
-# ifndef _GNU_SOURCE // to use mmap
+# ifndef _GNU_SOURCE
 #  define _GNU_SOURCE
 # endif
 
@@ -14,16 +14,16 @@
 # include <pthread.h>
 # include <stdlib.h>
 
-# ifndef MAP_ANON // to use MAP_ANONYMOUS on MacOS
+# ifndef MAP_ANON
 #  define MAP_ANON MAP_ANONYMOUS
 # endif
 
-# define ALIGNMENT		    16   // 16 bytes alignment
-# define TINY_MAX		    128  // 128 bytes max for tiny zones
-# define SMALL_MAX		    1024 // 1024 bytes max for small zones
-# define MIN_ALLOCATIONS	100  // minimum number of allocations to trigger a coalesce
-# define HISTORY_SIZE		64   // size of the history array
-# define STACK_DEPTH		8    // depth of the stack trace
+# define ALIGNMENT			16
+# define TINY_MAX			128
+# define SMALL_MAX			1024
+# define MIN_ALLOCATIONS	100
+# define HISTORY_SIZE		64
+# define STACK_DEPTH		8
 
 # define C_RESET		"\033[0m"
 # define C_BOLD			"\033[1m"
@@ -47,9 +47,9 @@
 
 typedef enum e_zone_type
 {
-	ZONE_TINY = 0,  // 0-128 bytes
-	ZONE_SMALL = 1, // 129-1024 bytes
-	ZONE_LARGE = 2  // > 1024 bytes
+	ZONE_TINY = 0,
+	ZONE_SMALL = 1,
+	ZONE_LARGE = 2
 }	t_zone_type;
 
 typedef struct s_block
@@ -70,22 +70,22 @@ typedef struct s_zone
 
 typedef struct s_alloc_record
 {
-	void	*ptr;                          // pointer to the allocated memory
-	size_t	size;                          // size of the allocated memory
+	void	*ptr;
+	size_t	size;
 	void	*stack[STACK_DEPTH];
-	int		stack_depth;        	       // depth of the stack trace
+	int		stack_depth;
 	int		used;
 }	t_alloc_record;
 
 typedef struct s_debug
 {
-	int				scribble;              // whether to scribble the allocated memory
-	int				abort_on_error;        // whether to abort on error
-	int				verbose;               // whether to print verbose information
-	int				stack;                 // whether to print stack trace
-	int				initialized;           // whether the debug system is initialized
-	t_alloc_record	history[HISTORY_SIZE]; // history of allocations
-	size_t			history_index;         // index of the current allocation in the history
+	int				scribble;
+	int				abort_on_error;
+	int				verbose;
+	int				stack;
+	int				initialized;
+	t_alloc_record	history[HISTORY_SIZE];
+	size_t			history_index;
 }	t_debug;
 
 typedef struct s_heap

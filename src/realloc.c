@@ -5,8 +5,8 @@ void	*realloc_unlocked(void *ptr, size_t size)
 {
 	t_block	*block;
 	void	*new_ptr;
-	size_t	aligned; // the aligned size of the new memory
-	size_t	copy; // the size of the data to copy
+	size_t	aligned;
+	size_t	copy;
 
 	debug_init();
 	if (!ptr)
@@ -25,12 +25,12 @@ void	*realloc_unlocked(void *ptr, size_t size)
 	aligned = align_size(size);
 	if (aligned == 0)
 		return (NULL);
-	if (aligned <= block->size) // if the aligned size is less than the size of the block, split the block
+	if (aligned <= block->size)
 	{
 		split_block(block, aligned);
 		return (ptr);
 	}
-	if (block->next && block->next->free 
+	if (block->next && block->next->free
 		&& block->size + sizeof(t_block) + block->next->size >= aligned)
 	{
 		block->size += sizeof(t_block) + block->next->size;

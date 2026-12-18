@@ -29,7 +29,7 @@ void	free_unlocked(void *ptr)
 
 void	free(void *ptr)
 {
-	pthread_mutex_lock(&g_malloc_mutex); // Lock the mutex to prevent multiple threads from freeing the same memory
+	pthread_mutex_lock(&g_malloc_mutex);
 	debug_verbose_free(ptr);
 	free_unlocked(ptr);
 	pthread_mutex_unlock(&g_malloc_mutex);

@@ -19,16 +19,9 @@ t_zone	*create_zone(t_zone_type type)
 	size_t	size;
 
 	size = zone_size_for(type);
-	/* mmap - map a memory area into the process's address space */
-	/* NULL - map the memory area at the given address */
-	/* size - the size of the memory area to map */
-	/* PROT_READ | PROT_WRITE - can read and write the memory area */
-	/* MAP_ANON | MAP_PRIVATE - anonymous mapping, changes are private */
-	/* -1 - the file descriptor */
-	/* 0 - the offset */
 	zone = (t_zone *)mmap(NULL, size, PROT_READ | PROT_WRITE,
 			MAP_ANON | MAP_PRIVATE, -1, 0);
-	if (zone == MAP_FAILED) /* mmap failed */
+	if (zone == MAP_FAILED)
 		return (NULL);
 	zone->size = size;
 	zone->type = type;
@@ -48,7 +41,7 @@ t_zone	*create_large_zone(size_t size)
 	size = align_size(size);
 	if (size == 0)
 		return (NULL);
-	headers = sizeof(t_zone) + sizeof(t_block); // zone header and block header
+	headers = sizeof(t_zone) + sizeof(t_block);
 	if (size > SIZE_MAX - headers - page)
 		return (NULL);
 	total = headers + size;
@@ -76,7 +69,7 @@ void	push_zone(t_zone **list, t_zone *zone)
 	if (!list || !zone)
 		return ;
 	zone->next = NULL;
-	if (!*list || (uintptr_t)zone < (uintptr_t)(*list)) // if list is empty or zone address is less than first zone address, add zone to the beginning of the list
+	if (!*list || (uintptr_t)zone < (uintptr_t)(*list))
 	{
 		zone->next = *list;
 		*list = zone;
@@ -146,6 +139,6 @@ void	try_unmap_zone(t_zone *zone)
 		return ;
 	if (zone->type != ZONE_LARGE && *list == zone && zone->next == NULL)
 		return ;
-	remove_zone(list, zone); // remove the zone from the list
-	munmap(zone, zone->size); // unmap the zone from the process's address space
+	remove_zone(list, zone);
+	munmap(zone, zone->size);
 }

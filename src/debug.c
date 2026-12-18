@@ -35,13 +35,13 @@ void	debug_abort(const char *msg)
 void	debug_scribble_alloc(void *ptr, size_t size)
 {
 	if (g_heap.debug.scribble && ptr && size)
-		ft_memset(ptr, 0xAA, size); // 0xAA - scribble value | 0xAA = 10101010
+		ft_memset(ptr, 0xAA, size);
 }
 
 void	debug_scribble_free(void *ptr, size_t size)
 {
 	if (g_heap.debug.scribble && ptr && size)
-		ft_memset(ptr, 0x55, size); // 0x55 - scribble value | 0x55 = 01010101
+		ft_memset(ptr, 0x55, size);
 }
 
 void	debug_verbose_alloc(void *ptr, size_t size)
@@ -104,11 +104,11 @@ void	debug_on_alloc(void *ptr, size_t size)
 
 	if (!g_heap.debug.stack || !ptr)
 		return ;
-	rec = &g_heap.debug.history[g_heap.debug.history_index % HISTORY_SIZE]; // get the current allocation record
+	rec = &g_heap.debug.history[g_heap.debug.history_index % HISTORY_SIZE];
 	rec->ptr = ptr;
 	rec->size = size;
 	rec->used = 1;
-	rec->stack[0] = __builtin_return_address(0); // GCC/Clang builtin: return address of this call (level 0 = direct caller)
+	rec->stack[0] = __builtin_return_address(0);
 	rec->stack_depth = 1;
 	g_heap.debug.history_index++;
 }
@@ -135,7 +135,7 @@ void	debug_on_free(void *ptr)
 void	debug_print_history(void)
 {
 	size_t	i;
-	size_t	count; // count of allocation records
+	size_t	count;
 	size_t	idx;
 
 	if (!g_heap.debug.stack)
@@ -160,7 +160,7 @@ void	debug_print_history(void)
 		{
 			ft_putstr("  ");
 			ft_putstyle(C_CYAN);
-			ft_puthex((unsigned long)(uintptr_t)g_heap.debug.history[idx].ptr); // print the pointer
+			ft_puthex((unsigned long)(uintptr_t)g_heap.debug.history[idx].ptr);
 			ft_putstyle(C_RESET);
 			ft_putstr(" : ");
 			ft_putstyle(C_GREEN);
@@ -171,7 +171,8 @@ void	debug_print_history(void)
 			{
 				ft_putstyle(C_DIM);
 				ft_putstr("  ret=");
-				ft_puthex((unsigned long)(uintptr_t)g_heap.debug.history[idx].stack[0]); // print the return address
+				ft_puthex((unsigned long)(uintptr_t)
+					g_heap.debug.history[idx].stack[0]);
 				ft_putstyle(C_RESET);
 			}
 			ft_putstr("\n");

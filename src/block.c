@@ -2,18 +2,18 @@
 
 void	*block_to_ptr(t_block *block)
 {
-	return ((void *)(block + 1)); // + 1 to skip the t_block header
+	return ((void *)(block + 1));
 }
 
 t_block	*ptr_to_block(void *ptr)
 {
-	return (((t_block *)ptr) - 1); // - 1 to go back to the t_block header
+	return (((t_block *)ptr) - 1);
 }
 
 t_block	*split_block(t_block *block, size_t size)
 {
 	t_block	*new_block;
-	size_t	remaining; // the remaining size of the block
+	size_t	remaining;
 
 	if (!block)
 		return (NULL);
@@ -73,9 +73,9 @@ t_block	*coalesce_block(t_block *block)
 
 static int	block_in_zone(t_zone *zone, t_block *block)
 {
-	uintptr_t	start; // address of the start of the zone: 0x1040
-	uintptr_t	end; // address of the end of the zone: 0x1040 + 4096 = 0x1040 + 0x1000 = 0x2040
-	uintptr_t	addr; // address of the checked block: 0x1040
+	uintptr_t	start;
+	uintptr_t	end;
+	uintptr_t	addr;
 
 	if (!zone || !block)
 		return (0);
@@ -83,18 +83,11 @@ static int	block_in_zone(t_zone *zone, t_block *block)
 	end = start + zone->size;
 	addr = (uintptr_t)block;
 	return (addr >= start && addr < end);
-	// true (1) if the address of the checked block is between the start and the end of the zone
-	// false (0) if the address of the checked block is not between the start and the end of the zone
 }
 
-/*
-** Check that ptr is a real malloc pointer that belongs to this zone:
-** the header is inside the zone, ptr is the start of this payload,
-** and the block is present in the zone list.
-*/
 static t_block	*validate_in_zone(t_zone *zone, t_block *block, void *ptr)
 {
-	t_block	*cur; // the current block in the zone
+	t_block	*cur;
 
 	if (!block_in_zone(zone, block) || block_to_ptr(block) != ptr)
 		return (NULL);
@@ -110,18 +103,18 @@ static t_block	*validate_in_zone(t_zone *zone, t_block *block, void *ptr)
 
 t_block	*find_block(void *ptr, t_zone **out_zone)
 {
-	t_block	*block;     // the block that contains the pointer (from the ptr)
-	t_block	*found;     // the block that contains the pointer found in the zone
-	t_zone	*zone;      // the zone that contains the block
+	t_block	*block;
+	t_block	*found;
+	t_zone	*zone;
 	int		i;
 
 	if (!ptr)
 		return (NULL);
 	if (out_zone)
 		*out_zone = NULL;
-	block = ptr_to_block(ptr); // get the block that contains the pointer
+	block = ptr_to_block(ptr);
 	i = 0;
-	while (i < 3) // 3 because there are 3 lists of zones
+	while (i < 3)
 	{
 		zone = *zone_list_for((t_zone_type)i);
 		while (zone)
