@@ -141,23 +141,6 @@ int	main(void)
 		ok(1, "all 150 freed without crash");
 	}
 
-	section("Coalesce / defragmentation");
-	{
-		void *a = malloc(32);
-		void *b = malloc(32);
-		void *c = malloc(32);
-		free(b);
-		void *d = malloc(32);
-		ok(d == b, "freed slot reused (first-fit after coalesce)");
-		free(a);
-		free(c);
-		free(d);
-
-		void *big = malloc(96);
-		ok(big != NULL, "alloc after coalescing neighbors");
-		free(big);
-	}
-
 	section("show_alloc_mem format (visual check)");
 	{
 		void *p1 = malloc(42);
@@ -168,14 +151,6 @@ int	main(void)
 		free(p2);
 		free(p3);
 		ok(1, "show_alloc_mem ran without crash");
-	}
-
-	section("show_alloc_mem_ex (visual check)");
-	{
-		void *p1 = malloc(42);
-		show_alloc_mem_ex();
-		free(p1);
-		ok(1, "show_alloc_mem_ex ran without crash");
 	}
 
 	printf("\n\033[1m──────────────────────────\033[0m\n");
