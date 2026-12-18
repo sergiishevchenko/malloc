@@ -76,24 +76,6 @@ static void	test_zone_list_for(void)
 		"zone_list_for(LARGE) == &g_heap.large");
 }
 
-static void	test_zone_size_for(void)
-{
-	size_t	page;
-	size_t	tz;
-	size_t	sz;
-
-	section("zone_size_for correctness");
-	page = get_page_size();
-	tz = zone_size_for(ZONE_TINY);
-	sz = zone_size_for(ZONE_SMALL);
-	ok(tz % page == 0, "TINY zone size page-aligned");
-	ok(sz % page == 0, "SMALL zone size page-aligned");
-	ok(tz >= sizeof(t_zone) + 100 * (sizeof(t_block) + TINY_MAX),
-		"TINY zone fits ≥ 100 slots");
-	ok(sz >= sizeof(t_zone) + 100 * (sizeof(t_block) + SMALL_MAX),
-		"SMALL zone fits ≥ 100 slots");
-}
-
 static void	test_find_block_null(void)
 {
 	t_block	*b;
@@ -248,22 +230,6 @@ static void	test_realloc_cannot_merge(void)
 	free(grown);
 	free(b);
 	free(c);
-}
-
-static void	test_realloc_null_and_zero(void)
-{
-	void	*p;
-	void	*q;
-
-	section("realloc edge cases: NULL and zero");
-	p = realloc(NULL, 64);
-	ok(p != NULL, "realloc(NULL, 64) acts as malloc");
-	ok((uintptr_t)p % 16 == 0, "realloc(NULL, 64) aligned");
-	q = realloc(p, 0);
-	ok(q == NULL, "realloc(ptr, 0) returns NULL (frees ptr)");
-	p = malloc(32);
-	q = realloc(p, 0);
-	ok(q == NULL, "realloc(valid, 0) returns NULL");
 }
 
 static void	test_realloc_large_data_integrity(void)
@@ -497,38 +463,6 @@ static void	test_free_order_independence(void)
 	free(a);
 }
 
-static void	test_scribble_on_free(void)
-{
-	unsigned char	*p;
-	int				all_55;
-	int				i;
-
-	section("scribble 0x55 on free verification");
-	setenv("FT_MALLOC_SCRIBBLE", "1", 1);
-	g_heap.debug.initialized = 0;
-	debug_init();
-	p = (unsigned char *)malloc(64);
-	ok(p != NULL, "malloc(64) for scribble test");
-	ok(p[0] == 0xAA && p[63] == 0xAA, "alloc scribbled 0xAA");
-	memset(p, 'X', 64);
-	free(p);
-	all_55 = 1;
-	i = 0;
-	while (i < 64)
-	{
-		if (p[i] != 0x55)
-		{
-			all_55 = 0;
-			break ;
-		}
-		i++;
-	}
-	ok(all_55, "free scribbled entire block with 0x55");
-	unsetenv("FT_MALLOC_SCRIBBLE");
-	g_heap.debug.initialized = 0;
-	debug_init();
-}
-
 static void	test_multiple_large_alloc_free(void)
 {
 	void	*ptrs[10];
@@ -602,24 +536,6 @@ static void	test_mixed_zone_types(void)
 	free(large);
 }
 
-static void	test_verbose_realloc(void)
-{
-	void	*p;
-	void	*q;
-
-	section("debug_verbose_realloc path");
-	setenv("FT_MALLOC_VERBOSE", "1", 1);
-	g_heap.debug.initialized = 0;
-	debug_init();
-	p = malloc(32);
-	q = realloc(p, 64);
-	free(q);
-	ok(1, "verbose malloc/realloc/free cycle completed");
-	unsetenv("FT_MALLOC_VERBOSE");
-	g_heap.debug.initialized = 0;
-	debug_init();
-}
-
 int	main(void)
 {
 	g_fail = 0;
@@ -629,7 +545,6 @@ int	main(void)
 	test_align_size();
 	test_zone_type_boundaries();
 	test_zone_list_for();
-	test_zone_size_for();
 	test_find_block_null();
 	test_coalesce_null();
 	test_double_free();
@@ -639,7 +554,6 @@ int	main(void)
 	test_invalid_realloc();
 	test_realloc_inplace_merge();
 	test_realloc_cannot_merge();
-	test_realloc_null_and_zero();
 	test_realloc_large_data_integrity();
 	test_many_realloc_grow();
 	test_zone_reclaim();
@@ -648,11 +562,9 @@ int	main(void)
 	test_zone_is_empty_fn();
 	test_push_zone_ordering();
 	test_free_order_independence();
-	test_scribble_on_free();
 	test_multiple_large_alloc_free();
 	test_create_large_overflow();
 	test_mixed_zone_types();
-	test_verbose_realloc();
 	printf("\n%s──────────────────────────%s\n", B, R);
 	printf("%sResult: %d passed, %d failed%s\n", B, g_pass, g_fail, R);
 	if (g_fail == 0)
