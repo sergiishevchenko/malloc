@@ -216,12 +216,3 @@ Example:
 ```sh
 FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 ./tests/test2
 ```
-
-## Limits (this implementation)
-
-| Constant | Value |
-|----------|-------|
-| Alignment | 16 bytes |
-| TINY max | 128 bytes |
-| SMALL max | 1024 bytes |
-| Min slots per TINY/SMALL zone | 100 |
