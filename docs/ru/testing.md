@@ -40,7 +40,7 @@ make fclean
 
 ### 1. `test_audit` — обязательная часть (mandatory)
 
-**Зачем:** только то, что требует mandatory-часть subject: геометрия зон, alignment, API, `show_alloc_mem`.
+**Зачем:** только то, что требует базовая (mandatory) часть: геометрия зон, alignment, API, `show_alloc_mem`.
 
 **Секции:**
 
@@ -60,7 +60,7 @@ make fclean
 
 ### 2. `test_bonuses` — бонусная часть
 
-**Зачем:** только бонусы subject.
+**Зачем:** только бонусная часть.
 
 | Секция | Смысл |
 |--------|--------|
@@ -167,7 +167,7 @@ FT_MALLOC_NOCOLOR=1 ./tests/test_audit
 
 ## Дополнительный чеклист (test0–test6)
 
-Ниже — расширенная проверка проекта. Файлы `test0.c` … `test6.c` и скрипты `run_linux.sh` / `run_mac.sh` обычно лежат во вложениях к subject.
+Ниже — расширенная проверка проекта. Файлы `test0.c` … `test6.c` и скрипты `run_linux.sh` / `run_mac.sh` — классический набор тестов для проверки проекта.
 
 В этом репозитории копии `tests/test0.c` … `tests/test6.c` взяты из публичных зеркал тех же correction-кейсов:
 
@@ -183,7 +183,7 @@ FT_MALLOC_NOCOLOR=1 ./tests/test_audit
 | Репозиторий не пустой | Есть исходники проекта |
 | Author file | Валидный `author` / `auteur` |
 | Makefile | Есть правила: минимум `all`, `clean`, `fclean`, `re` (у нас ещё `test`) |
-| Чистый код | Subject: «clean code even without the norm. If it's ugly, you will get 0» |
+| Чистый код | Код должен быть чистым и читаемым даже без строгой проверки норминеттой |
 | Нет читерства | Только разрешённые функции (`mmap`, `munmap`, `getpagesize`/`sysconf`, `write`, pthread…). Нельзя звать libc `malloc` |
 | Глобалы | Разрешены **2**: управление аллокациями + thread-safe (у нас `g_heap` и `g_malloc_mutex`) |
 
@@ -325,7 +325,7 @@ gcc -o test4 test4.c   # небольшая модификация test3
 ./run.sh ./test4
 ```
 
-Оба должны работать как ожидается (данные сохраняются / поведение по subject).
+Оба должны работать как ожидается (данные сохраняются / стандартное поведение).
 
 ### 9. Ошибки (test5.c)
 
@@ -345,7 +345,7 @@ gcc -o test6 test6.c -L. -lft_malloc
 ./run.sh ./test6
 ```
 
-Вывод должен соответствовать subject: зоны **TINY / SMALL / LARGE**, адреса, размеры, `Total`.
+Вывод должен соответствовать формату: зоны **TINY / SMALL / LARGE**, адреса, размеры, `Total`.
 
 ### 11. Бонусы (только если всё выше ОК)
 

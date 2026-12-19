@@ -201,7 +201,7 @@ Classic allocators grew the “program break” via `brk`/`sbrk` — one contigu
 | Model | one growing edge | many independent regions |
 | Return a hole in the middle | hard | `munmap` of a specific chunk |
 | Large blocks | awkward | natural |
-| Subject / this project | not used | required path |
+| This project | not used | required path |
 
 `ft_malloc` deliberately uses only `mmap`/`munmap`: easier to return LARGE and empty zones to the OS.
 

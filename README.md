@@ -145,7 +145,7 @@ Runs:
 | `test0`–`test6` | Page-reclaim / realloc / dump correction cases |
 | preload `ls` | Real-world smoke test |
 
-`test0.c`–`test6.c` are the classic 42 malloc correction cases (same as the subject attachments). Local copies came from public mirrors:
+`test0.c`–`test6.c` are the classic 42 malloc correction cases. Local copies came from public mirrors:
 
 - https://github.com/0x050f/malloc (`tests/`)
 - https://github.com/gbersac/malloc-42 (`test/`)

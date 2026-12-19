@@ -42,7 +42,7 @@ flowchart TB
 
 ## 1. Зачем это нужно
 
-Базовый subject — `malloc`/`free`/`realloc`/`show_alloc_mem`.  
+Базовый API — `malloc`/`free`/`realloc`/`show_alloc_mem`.  
 Debug — **бонус**: ловить ошибки кучи быстрее, чем «segfault где-то потом».
 
 | Фича | Ловит / помогает |

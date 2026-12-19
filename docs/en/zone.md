@@ -197,7 +197,7 @@ return round_up(needed, page_size);
  │◄──────────── round up to page ──────────────────►│  = zone->size
 ```
 
-Why ≥100: the subject requires that a TINY/SMALL zone hold at least a hundred allocations of the maximum size for that type.
+Why ≥100: the design requires that a TINY/SMALL zone hold at least a hundred allocations of the maximum size for that type.
 
 Rounding to page:
 

@@ -42,7 +42,7 @@ flowchart TB
 
 ## 1. Why this is needed
 
-The base subject is `malloc`/`free`/`realloc`/`show_alloc_mem`.  
+The base API is `malloc`/`free`/`realloc`/`show_alloc_mem`.  
 Debug is a **bonus**: catch heap bugs faster than “segfault somewhere later”.
 
 | Feature | Catches / helps with |
