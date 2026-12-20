@@ -83,7 +83,11 @@ flowchart LR
 `block_to_ptr` moves forward by `sizeof(t_block)`.  
 `ptr_to_block` moves back the same distance. `free` / `realloc` then check that this candidate really belongs to a zone.
 
-<table width="100%">
+<table width="100%" style="width:100%;table-layout:fixed">
+  <colgroup>
+    <col width="30%" style="width:30%">
+    <col width="70%" style="width:70%">
+  </colgroup>
   <thead>
     <tr>
       <th align="left">Path</th>
@@ -106,16 +110,16 @@ flowchart LR
 ## Zones
 
 ```mermaid
-flowchart LR
+flowchart TB
     REQ["<b>malloc(size)</b>"]
 
-    T["🟢 <b>TINY</b><br/>1 – 128 B<br/>zone: page-rounded<br/><code>t_zone + 100 × (t_block + 128)</code>"]
-    S["🔵 <b>SMALL</b><br/>129 – 1024 B<br/>zone: page-rounded<br/><code>t_zone + 100 × (t_block + 1024)</code>"]
+    T["🟢 <b>TINY</b><br/>1 – 128 B<br/>page-rounded <code>t_zone + 100 × (t_block + 128)</code>"]
+    S["🔵 <b>SMALL</b><br/>129 – 1024 B<br/>page-rounded <code>t_zone + 100 × (t_block + 1024)</code>"]
     L["🟣 <b>LARGE</b><br/>&gt; 1024 B<br/>one mapping per allocation"]
 
-    REQ -->|"≤ 128"| T
-    REQ -->|"≤ 1024"| S
-    REQ -->|"&gt; 1024"| L
+    REQ -->|"≤ 128 B"| T
+    REQ -->|"129 – 1024 B"| S
+    REQ -->|"&gt; 1024 B"| L
 
     classDef req fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
     classDef tiny fill:#064e3b,stroke:#34d399,stroke-width:2px,color:#ecfdf5
@@ -128,7 +132,12 @@ flowchart LR
     class L large
 ```
 
-<table width="100%">
+<table width="100%" style="width:100%;table-layout:fixed">
+  <colgroup>
+    <col width="20%" style="width:20%">
+    <col width="25%" style="width:25%">
+    <col width="55%" style="width:55%">
+  </colgroup>
   <thead>
     <tr>
       <th align="left">Category</th>
@@ -216,7 +225,11 @@ make test
 
 Runs:
 
-<table width="100%">
+<table width="100%" style="width:100%;table-layout:fixed">
+  <colgroup>
+    <col width="30%" style="width:30%">
+    <col width="70%" style="width:70%">
+  </colgroup>
   <thead>
     <tr>
       <th align="left">Suite</th>
@@ -245,7 +258,11 @@ Verbose log (slot reuse visible after free):
 
 Set to `1` to enable:
 
-<table width="100%">
+<table width="100%" style="width:100%;table-layout:fixed">
+  <colgroup>
+    <col width="30%" style="width:30%">
+    <col width="70%" style="width:70%">
+  </colgroup>
   <thead>
     <tr>
       <th align="left">Variable</th>
