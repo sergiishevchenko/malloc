@@ -108,7 +108,10 @@ void	debug_on_alloc(void *ptr, size_t size)
 	rec->ptr = ptr;
 	rec->size = size;
 	rec->used = 1;
-	rec->stack[0] = __builtin_return_address(0);
+	if (g_heap.debug.caller)
+		rec->stack[0] = g_heap.debug.caller;
+	else
+		rec->stack[0] = __builtin_return_address(0);
 	rec->stack_depth = 1;
 	g_heap.debug.history_index++;
 }

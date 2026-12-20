@@ -54,6 +54,7 @@ void	*realloc(void *ptr, size_t size)
 	void	*new_ptr;
 
 	pthread_mutex_lock(&g_malloc_mutex);
+	g_heap.debug.caller = __builtin_return_address(0);
 	new_ptr = realloc_unlocked(ptr, size);
 	debug_verbose_realloc(ptr, new_ptr, size);
 	pthread_mutex_unlock(&g_malloc_mutex);

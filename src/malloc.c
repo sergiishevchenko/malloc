@@ -82,6 +82,7 @@ void	*malloc(size_t size)
 	void	*ptr;
 
 	pthread_mutex_lock(&g_malloc_mutex);
+	g_heap.debug.caller = __builtin_return_address(0);
 	ptr = malloc_unlocked(size);
 	debug_verbose_alloc(ptr, size);
 	pthread_mutex_unlock(&g_malloc_mutex);

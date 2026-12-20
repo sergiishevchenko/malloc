@@ -84,6 +84,7 @@ typedef struct s_debug
 	int				verbose;
 	int				stack;
 	int				initialized;
+	void			*caller;
 	t_alloc_record	history[HISTORY_SIZE];
 	size_t			history_index;
 }	t_debug;
