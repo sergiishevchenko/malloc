@@ -83,29 +83,17 @@ flowchart LR
 `block_to_ptr` moves forward by `sizeof(t_block)`.  
 `ptr_to_block` moves back the same distance. `free` / `realloc` then check that this candidate really belongs to a zone.
 
-<table width="100%" style="width:100%;table-layout:fixed">
-  <colgroup>
-    <col width="30%" style="width:30%">
-    <col width="70%" style="width:70%">
-  </colgroup>
-  <thead>
-    <tr>
-      <th align="left">Path</th>
-      <th align="left">Role</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><code>src/malloc.c</code></td><td>Public <code>malloc</code>, zone dispatch</td></tr>
-    <tr><td><code>src/free.c</code></td><td>Public <code>free</code>, invalid / double-free checks</td></tr>
-    <tr><td><code>src/realloc.c</code></td><td>Shrink / grow in place / move</td></tr>
-    <tr><td><code>src/zone.c</code></td><td><code>mmap</code> zones, push/remove, <code>munmap</code></td></tr>
-    <tr><td><code>src/block.c</code></td><td>Pointer conversion, split, coalesce, pointer checks</td></tr>
-    <tr><td><code>src/size.c</code></td><td>Alignment, page size, zone size</td></tr>
-    <tr><td><code>src/show_alloc_mem*.c</code></td><td>Mandatory + extended dump</td></tr>
-    <tr><td><code>src/debug.c</code></td><td>Env-driven debug hooks</td></tr>
-    <tr><td><code>src/utils.c</code></td><td>Hex / decimal / color output</td></tr>
-  </tbody>
-</table>
+| Path | Role |
+|------|------|
+| `src/malloc.c` | Public `malloc`, zone dispatch |
+| `src/free.c` | Public `free`, invalid / double-free checks |
+| `src/realloc.c` | Shrink / grow in place / move |
+| `src/zone.c` | `mmap` zones, push/remove, `munmap` |
+| `src/block.c` | Pointer conversion, split, coalesce, pointer checks |
+| `src/size.c` | Alignment, page size, zone size |
+| `src/show_alloc_mem*.c` | Mandatory + extended dump |
+| `src/debug.c` | Env-driven debug hooks |
+| `src/utils.c` | Hex / decimal / color output |
 
 ## Zones
 
@@ -132,37 +120,11 @@ flowchart TB
     class L large
 ```
 
-<table width="100%" style="width:100%;table-layout:fixed">
-  <colgroup>
-    <col width="20%" style="width:20%">
-    <col width="25%" style="width:25%">
-    <col width="55%" style="width:55%">
-  </colgroup>
-  <thead>
-    <tr>
-      <th align="left">Category</th>
-      <th align="left">Payload</th>
-      <th align="left">Zone size</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>🟢 <b>TINY</b></td>
-      <td>1 – 128 B</td>
-      <td>page-rounded <code>t_zone + 100 × (t_block + 128)</code></td>
-    </tr>
-    <tr>
-      <td>🔵 <b>SMALL</b></td>
-      <td>129 – 1024 B</td>
-      <td>page-rounded <code>t_zone + 100 × (t_block + 1024)</code></td>
-    </tr>
-    <tr>
-      <td>🟣 <b>LARGE</b></td>
-      <td>&gt; 1024 B</td>
-      <td>one mapping per allocation</td>
-    </tr>
-  </tbody>
-</table>
+| Category | Payload | Zone size |
+|----------|---------|-----------|
+| 🟢 **TINY** | 1 – 128 B | page-rounded `t_zone + 100 × (t_block + 128)` |
+| 🔵 **SMALL** | 129 – 1024 B | page-rounded `t_zone + 100 × (t_block + 1024)` |
+| 🟣 **LARGE** | > 1024 B | one mapping per allocation |
 
 On a typical 64-bit machine with 4096-byte pages that is **16384** bytes for TINY and **106496** for SMALL.
 
@@ -225,25 +187,13 @@ make test
 
 Runs:
 
-<table width="100%" style="width:100%;table-layout:fixed">
-  <colgroup>
-    <col width="30%" style="width:30%">
-    <col width="70%" style="width:70%">
-  </colgroup>
-  <thead>
-    <tr>
-      <th align="left">Suite</th>
-      <th align="left">Covers</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><code>test_audit</code></td><td>Mandatory part: zones, alignment, API, <code>show_alloc_mem</code></td></tr>
-    <tr><td><code>test_bonuses</code></td><td>Bonus part: threads, defragmentation, <code>show_alloc_mem_ex</code>, debug env</td></tr>
-    <tr><td><code>test_coverage</code></td><td>Internal helpers, invalid / double free, realloc paths, zone reclaim</td></tr>
-    <tr><td><code>test0</code>–<code>test6</code></td><td>Page-reclaim / realloc / dump correction cases</td></tr>
-    <tr><td>preload <code>ls</code></td><td>Real-world smoke test</td></tr>
-  </tbody>
-</table>
+| Suite | Covers |
+|-------|--------|
+| `test_audit` | Mandatory part: zones, alignment, API, `show_alloc_mem` |
+| `test_bonuses` | Bonus part: threads, defragmentation, `show_alloc_mem_ex`, debug env |
+| `test_coverage` | Internal helpers, invalid / double free, realloc paths, zone reclaim |
+| `test0`–`test6` | Page-reclaim / realloc / dump correction cases |
+| preload `ls` | Real-world smoke test |
 
 `test0.c`–`test6.c` are the classic 42 malloc correction cases. Local copies came from public mirrors:
 
@@ -258,25 +208,13 @@ Verbose log (slot reuse visible after free):
 
 Set to `1` to enable:
 
-<table width="100%" style="width:100%;table-layout:fixed">
-  <colgroup>
-    <col width="30%" style="width:30%">
-    <col width="70%" style="width:70%">
-  </colgroup>
-  <thead>
-    <tr>
-      <th align="left">Variable</th>
-      <th align="left">Effect</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><code>FT_MALLOC_SCRIBBLE</code></td><td>Fill on alloc (<code>0xAA</code>) and free (<code>0x55</code>)</td></tr>
-    <tr><td><code>FT_MALLOC_VERBOSE</code></td><td>Log malloc / free / realloc</td></tr>
-    <tr><td><code>FT_MALLOC_ABORT</code></td><td><code>abort()</code> on invalid / double free</td></tr>
-    <tr><td><code>FT_MALLOC_STACK</code></td><td>Record short backtraces in history</td></tr>
-    <tr><td><code>FT_MALLOC_NOCOLOR</code></td><td>Disable ANSI colors in tests / dump</td></tr>
-  </tbody>
-</table>
+| Variable | Effect |
+|----------|--------|
+| `FT_MALLOC_SCRIBBLE` | Fill on alloc (`0xAA`) and free (`0x55`) |
+| `FT_MALLOC_VERBOSE` | Log malloc / free / realloc |
+| `FT_MALLOC_ABORT` | `abort()` on invalid / double free |
+| `FT_MALLOC_STACK` | Record short backtraces in history |
+| `FT_MALLOC_NOCOLOR` | Disable ANSI colors in tests / dump |
 
 Example:
 
