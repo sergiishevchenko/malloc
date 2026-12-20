@@ -83,43 +83,77 @@ flowchart LR
 `block_to_ptr` moves forward by `sizeof(t_block)`.  
 `ptr_to_block` moves back the same distance. `free` / `realloc` then check that this candidate really belongs to a zone.
 
-| Path | Role |
-|------|------|
-| `src/malloc.c` | Public `malloc`, zone dispatch |
-| `src/free.c` | Public `free`, invalid / double-free checks |
-| `src/realloc.c` | Shrink / grow in place / move |
-| `src/zone.c` | `mmap` zones, push/remove, `munmap` |
-| `src/block.c` | Pointer conversion, split, coalesce, pointer checks |
-| `src/size.c` | Alignment, page size, zone size |
-| `src/show_alloc_mem*.c` | Mandatory + extended dump |
-| `src/debug.c` | Env-driven debug hooks |
-| `src/utils.c` | Hex / decimal / color output |
-
-## How allocation works
-
-1. `malloc(0)` is treated as `malloc(1)`.
-2. The request is aligned up to 16 bytes.
-3. TINY / SMALL: search existing zones first-fit, split the free block if the tail is large enough, mark it used, return `block + 1`.
-4. If no free block fits, a new zone is created with `mmap` and one big free block, then split.
-5. LARGE: a dedicated mapping of `t_zone + t_block + size`, rounded up to a page.
-
-`free` finds the block from the user pointer, marks it free, merges adjacent free neighbors, and may `munmap` an empty zone.
-
-`realloc`:
-
-- `NULL` → `malloc`
-- size `0` → `free` and `NULL`
-- shrink → split in place, same pointer
-- grow into a free next block → absorb it, split, same pointer
-- otherwise → new allocation, copy, free the old one
+<table width="100%">
+  <thead>
+    <tr>
+      <th align="left">Path</th>
+      <th align="left">Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>src/malloc.c</code></td><td>Public <code>malloc</code>, zone dispatch</td></tr>
+    <tr><td><code>src/free.c</code></td><td>Public <code>free</code>, invalid / double-free checks</td></tr>
+    <tr><td><code>src/realloc.c</code></td><td>Shrink / grow in place / move</td></tr>
+    <tr><td><code>src/zone.c</code></td><td><code>mmap</code> zones, push/remove, <code>munmap</code></td></tr>
+    <tr><td><code>src/block.c</code></td><td>Pointer conversion, split, coalesce, pointer checks</td></tr>
+    <tr><td><code>src/size.c</code></td><td>Alignment, page size, zone size</td></tr>
+    <tr><td><code>src/show_alloc_mem*.c</code></td><td>Mandatory + extended dump</td></tr>
+    <tr><td><code>src/debug.c</code></td><td>Env-driven debug hooks</td></tr>
+    <tr><td><code>src/utils.c</code></td><td>Hex / decimal / color output</td></tr>
+  </tbody>
+</table>
 
 ## Zones
 
-| Type | Payload | Zone size |
-|------|---------|-----------|
-| TINY | 1–128 | page-rounded `t_zone + 100 * (t_block + 128)` |
-| SMALL | 129–1024 | page-rounded `t_zone + 100 * (t_block + 1024)` |
-| LARGE | >1024 | one mapping per allocation |
+```mermaid
+flowchart LR
+    REQ["<b>malloc(size)</b>"]
+
+    T["🟢 <b>TINY</b><br/>1 – 128 B<br/>zone: page-rounded<br/><code>t_zone + 100 × (t_block + 128)</code>"]
+    S["🔵 <b>SMALL</b><br/>129 – 1024 B<br/>zone: page-rounded<br/><code>t_zone + 100 × (t_block + 1024)</code>"]
+    L["🟣 <b>LARGE</b><br/>&gt; 1024 B<br/>one mapping per allocation"]
+
+    REQ -->|"≤ 128"| T
+    REQ -->|"≤ 1024"| S
+    REQ -->|"&gt; 1024"| L
+
+    classDef req fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+    classDef tiny fill:#064e3b,stroke:#34d399,stroke-width:2px,color:#ecfdf5
+    classDef small fill:#1e3a8a,stroke:#60a5fa,stroke-width:2px,color:#eff6ff
+    classDef large fill:#581c87,stroke:#c084fc,stroke-width:2px,color:#faf5ff
+
+    class REQ req
+    class T tiny
+    class S small
+    class L large
+```
+
+<table width="100%">
+  <thead>
+    <tr>
+      <th align="left">Category</th>
+      <th align="left">Payload</th>
+      <th align="left">Zone size</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>🟢 <b>TINY</b></td>
+      <td>1 – 128 B</td>
+      <td>page-rounded <code>t_zone + 100 × (t_block + 128)</code></td>
+    </tr>
+    <tr>
+      <td>🔵 <b>SMALL</b></td>
+      <td>129 – 1024 B</td>
+      <td>page-rounded <code>t_zone + 100 × (t_block + 1024)</code></td>
+    </tr>
+    <tr>
+      <td>🟣 <b>LARGE</b></td>
+      <td>&gt; 1024 B</td>
+      <td>one mapping per allocation</td>
+    </tr>
+  </tbody>
+</table>
 
 On a typical 64-bit machine with 4096-byte pages that is **16384** bytes for TINY and **106496** for SMALL.
 
@@ -182,13 +216,21 @@ make test
 
 Runs:
 
-| Suite | Covers |
-|-------|--------|
-| `test_audit` | Mandatory part: zones, alignment, API, `show_alloc_mem` |
-| `test_bonuses` | Bonus part: threads, defragmentation, `show_alloc_mem_ex`, debug env |
-| `test_coverage` | Internal helpers, invalid / double free, realloc paths, zone reclaim |
-| `test0`–`test6` | Page-reclaim / realloc / dump correction cases |
-| preload `ls` | Real-world smoke test |
+<table width="100%">
+  <thead>
+    <tr>
+      <th align="left">Suite</th>
+      <th align="left">Covers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>test_audit</code></td><td>Mandatory part: zones, alignment, API, <code>show_alloc_mem</code></td></tr>
+    <tr><td><code>test_bonuses</code></td><td>Bonus part: threads, defragmentation, <code>show_alloc_mem_ex</code>, debug env</td></tr>
+    <tr><td><code>test_coverage</code></td><td>Internal helpers, invalid / double free, realloc paths, zone reclaim</td></tr>
+    <tr><td><code>test0</code>–<code>test6</code></td><td>Page-reclaim / realloc / dump correction cases</td></tr>
+    <tr><td>preload <code>ls</code></td><td>Real-world smoke test</td></tr>
+  </tbody>
+</table>
 
 `test0.c`–`test6.c` are the classic 42 malloc correction cases. Local copies came from public mirrors:
 
@@ -203,13 +245,21 @@ Verbose log (slot reuse visible after free):
 
 Set to `1` to enable:
 
-| Variable | Effect |
-|----------|--------|
-| `FT_MALLOC_SCRIBBLE` | Fill on alloc (`0xAA`) and free (`0x55`) |
-| `FT_MALLOC_VERBOSE` | Log malloc / free / realloc |
-| `FT_MALLOC_ABORT` | `abort()` on invalid / double free |
-| `FT_MALLOC_STACK` | Record short backtraces in history |
-| `FT_MALLOC_NOCOLOR` | Disable ANSI colors in tests / dump |
+<table width="100%">
+  <thead>
+    <tr>
+      <th align="left">Variable</th>
+      <th align="left">Effect</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>FT_MALLOC_SCRIBBLE</code></td><td>Fill on alloc (<code>0xAA</code>) and free (<code>0x55</code>)</td></tr>
+    <tr><td><code>FT_MALLOC_VERBOSE</code></td><td>Log malloc / free / realloc</td></tr>
+    <tr><td><code>FT_MALLOC_ABORT</code></td><td><code>abort()</code> on invalid / double free</td></tr>
+    <tr><td><code>FT_MALLOC_STACK</code></td><td>Record short backtraces in history</td></tr>
+    <tr><td><code>FT_MALLOC_NOCOLOR</code></td><td>Disable ANSI colors in tests / dump</td></tr>
+  </tbody>
+</table>
 
 Example:
 
