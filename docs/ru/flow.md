@@ -121,6 +121,46 @@ flowchart TD
 
 ## Часть 1. Общая идея и структуры данных
 
+```mermaid
+flowchart LR
+    H["<b>g_heap</b><br/>глобальная куча"]
+    T["<b>TINY</b> ≤ 128 B<br/>зоны ≥ 100 слотов"]
+    S["<b>SMALL</b> ≤ 1024 B<br/>зоны ≥ 100 слотов"]
+    L["<b>LARGE</b> &gt; 1024 B<br/>1 блок = 1 mmap"]
+
+    subgraph MEM ["Устройство зоны в памяти (mmap)"]
+        direction LR
+        Z["<b>t_zone</b><br/>32 B"]
+        B1["<b>t_block</b><br/>32 B, free=0"]
+        D1["<b>данные</b><br/>ptr = block + 1"]
+        B2["<b>t_block</b><br/>32 B, free=1"]
+        D2["<b>свободно</b>"]
+
+        Z --> B1
+        B1 -- "block_to_ptr (+32)" --> D1
+        D1 -- "ptr_to_block (-32)" --> B1
+        D1 -. "next / prev" .-> B2 --- D2
+    end
+
+    H --> T --> MEM
+    H --> S
+    H --> L
+
+    classDef heap fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+    classDef tiny fill:#064e3b,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef small fill:#1e3a8a,stroke:#60a5fa,stroke-width:1.5px,color:#eff6ff
+    classDef large fill:#581c87,stroke:#c084fc,stroke-width:1.5px,color:#faf5ff
+    classDef hdr fill:#7c2d12,stroke:#fb923c,stroke-width:1.5px,color:#fff7ed
+    classDef free fill:#334155,stroke:#94a3b8,stroke-width:1.5px,stroke-dasharray:4 4,color:#e2e8f0
+
+    class H heap
+    class T,D1 tiny
+    class S small
+    class L,Z large
+    class B1,B2 hdr
+    class D2 free
+```
+
 ### Зачем вообще своя «куча»
 
 Просить память у ОС на каждый `malloc` дорого: системный вызов `mmap` медленный и всегда выдаёт память целыми страницами (обычно 4 КБ, на macOS ARM 16 КБ). Поэтому аллокатор делает так:
@@ -225,6 +265,40 @@ t_block	*ptr_to_block(void *ptr)
 ---
 
 ## Часть 2. Как работает `malloc()`
+
+```mermaid
+flowchart TD
+    S1["<b>Шаг 1.</b> pthread_mutex_lock + debug_init()<br/>size == 0 → 1, align_size() до 16 B"]
+    OV{"Переполнение<br/>aligned == 0?"}
+    RET0["return NULL"]
+    S2{"<b>Шаг 2.</b> Категория?<br/>zone_type_for_size()"}
+    L1["<b>LARGE (&gt; 1024 B)</b><br/>create_large_zone() → mmap()<br/>push_zone(&g_heap.large)"]
+    S3{"<b>Шаг 3.</b> First-Fit:<br/>find_free_block() нашёл блок?"}
+    S4["<b>Шаг 4.</b> create_zone() → mmap()<br/>init_zone_block() + push_zone()"]
+    S5["<b>Шаг 5.</b> claim_block():<br/>split_block() если остаток ≥ 48 B<br/>block->free = 0, scribble(0xAA), history"]
+    OUT["debug_verbose_alloc()<br/>pthread_mutex_unlock()<br/>→ <b>return block_to_ptr(block)</b>"]
+
+    S1 --> OV
+    OV -->|да| RET0
+    OV -->|нет| S2
+    S2 -->|LARGE| L1 --> S5
+    S2 -->|TINY / SMALL| S3
+    S3 -->|да| S5
+    S3 -->|нет| S4 --> S5
+    S5 --> OUT
+
+    classDef step fill:#064e3b,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef dec fill:#1e3a8a,stroke:#60a5fa,stroke-width:1.5px,color:#eff6ff
+    classDef mmap fill:#581c87,stroke:#c084fc,stroke-width:1.5px,color:#faf5ff
+    classDef err fill:#991b1b,stroke:#f87171,stroke-width:1.5px,color:#fef2f2
+    classDef ret fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+
+    class S1,S5 step
+    class OV,S2,S3 dec
+    class L1,S4 mmap
+    class RET0 err
+    class OUT ret
+```
 
 ### Шаг 1. Мьютекс и подготовка размера
 
@@ -424,6 +498,43 @@ t_block	*split_block(t_block *block, size_t size)
 
 ## Часть 3. Как работает `free()`
 
+```mermaid
+flowchart TD
+    S1["<b>Шаг 1.</b> pthread_mutex_lock()<br/>debug_verbose_free() + debug_init()"]
+    S2{"<b>Шаг 2.</b> ptr == NULL?"}
+    END0["return (ничего не делаем)"]
+    S3{"<b>Шаг 3.</b> find_block(ptr)<br/>адрес в зоне + есть в списке?"}
+    DF{"block->free == 1?<br/>(double free)"}
+    ERR["<b>debug_abort()</b><br/>тихий выход или abort()"]
+    S4["<b>Шаг 4.</b> debug_on_free() + scribble(0x55)<br/>block->free = 1<br/><b>coalesce_block()</b> (склейка ← и →)"]
+    S5{"<b>Шаг 5.</b> try_unmap_zone():<br/>зона пуста и не последняя TINY/SMALL?"}
+    UNMAP["remove_zone() + <b>munmap()</b>"]
+    KEEP["Оставить зону про запас"]
+    OUT["<b>pthread_mutex_unlock()</b>"]
+
+    S1 --> S2
+    S2 -->|да| END0 --> OUT
+    S2 -->|нет| S3
+    S3 -->|нет| ERR --> OUT
+    S3 -->|да| DF
+    DF -->|да| ERR
+    DF -->|нет| S4 --> S5
+    S5 -->|да| UNMAP --> OUT
+    S5 -->|нет| KEEP --> OUT
+
+    classDef step fill:#7f1d1d,stroke:#f87171,stroke-width:1.5px,color:#fef2f2
+    classDef dec fill:#1e3a8a,stroke:#60a5fa,stroke-width:1.5px,color:#eff6ff
+    classDef err fill:#991b1b,stroke:#ef4444,stroke-width:2px,color:#ffffff
+    classDef ok fill:#064e3b,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef lock fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+
+    class S1,S4,UNMAP step
+    class S2,S3,DF,S5 dec
+    class ERR err
+    class END0,KEEP ok
+    class OUT lock
+```
+
 У `free(ptr)` три задачи: проверить, что указатель настоящий, пометить блок свободным и склеить его с соседями. Если зона опустела, её можно вернуть ОС.
 
 ### Шаг 1. Мьютекс и вход
@@ -566,6 +677,45 @@ void	try_unmap_zone(t_zone *zone)
 
 ## Часть 4. Как работает `realloc()`
 
+```mermaid
+flowchart TD
+    S0["pthread_mutex_lock() + debug_init()"]
+    S1{"<b>Шаг 1.</b> Особые входы?"}
+    RNULL["malloc_unlocked(size)"]
+    RZERO["free_unlocked(ptr) → return NULL"]
+    VAL{"find_block(ptr) валиден<br/>и нет переполнения align_size?"}
+    ERR["debug_abort / return NULL<br/><i>старый блок цел</i>"]
+    S2{"<b>Шаг 2.</b> aligned ≤ block->size?<br/>(уменьшение / тот же размер)"}
+    SHRINK["split_block(block, aligned)<br/>→ <b>return ptr</b> (без копирования)"]
+    S3{"<b>Шаг 3.</b> Справа свободный сосед<br/>и вместе ≥ aligned?"}
+    GROW["Поглотить соседа + split_block()<br/>→ <b>return ptr</b> (без копирования)"]
+    S4["<b>Шаг 4.</b> Перенос:<br/>new_ptr = malloc_unlocked(size)<br/>ft_memcpy(new_ptr, ptr, min)<br/>free_unlocked(ptr) → <b>return new_ptr</b>"]
+    OUT["debug_verbose_realloc() + pthread_mutex_unlock()"]
+
+    S0 --> S1
+    S1 -->|ptr == NULL| RNULL --> OUT
+    S1 -->|size == 0| RZERO --> OUT
+    S1 -->|обычный| VAL
+    VAL -->|нет| ERR --> OUT
+    VAL -->|да| S2
+    S2 -->|да| SHRINK --> OUT
+    S2 -->|нет| S3
+    S3 -->|да| GROW --> OUT
+    S3 -->|нет| S4 --> OUT
+
+    classDef step fill:#78350f,stroke:#fbbf24,stroke-width:1.5px,color:#fffbeb
+    classDef dec fill:#1e3a8a,stroke:#60a5fa,stroke-width:1.5px,color:#eff6ff
+    classDef fast fill:#064e3b,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef err fill:#991b1b,stroke:#ef4444,stroke-width:1.5px,color:#ffffff
+    classDef lock fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+
+    class S0,OUT lock
+    class S1,VAL,S2,S3 dec
+    class SHRINK,GROW fast
+    class RNULL,RZERO,S4 step
+    class ERR err
+```
+
 `realloc(ptr, size)` меняет размер уже выделенного блока. Главная идея: **по возможности не копировать данные**.
 
 ```c
@@ -660,6 +810,35 @@ void	*realloc_unlocked(void *ptr, size_t size)
 
 ## Часть 5. Потокобезопасность и визуализация
 
+```mermaid
+flowchart LR
+    subgraph THREADS ["Потоки программы"]
+        T1["Поток 1: realloc()"]
+        T2["Поток 2: show_alloc_mem_ex()"]
+    end
+
+    MTX["<b>g_malloc_mutex</b><br/>1 поток за раз"]
+
+    subgraph INSIDE ["Внутри критической секции"]
+        direction TB
+        UNL["realloc_unlocked()<br/>→ malloc_unlocked() / free_unlocked()<br/><i>без повторного lock (нет deadlock)</i>"]
+        DUMP["show_alloc_mem(): занятые + Total<br/>show_alloc_mem_ex(): все блоки + hexdump 64B + history"]
+    end
+
+    T1 --> MTX
+    T2 --> MTX
+    MTX --> UNL
+    MTX --> DUMP
+
+    classDef th fill:#1e3a8a,stroke:#60a5fa,stroke-width:1.5px,color:#eff6ff
+    classDef mtx fill:#312e81,stroke:#818cf8,stroke-width:2px,color:#eef2ff
+    classDef body fill:#3b0764,stroke:#c084fc,stroke-width:1.5px,color:#faf5ff
+
+    class T1,T2 th
+    class MTX mtx
+    class UNL,DUMP body
+```
+
 ### Мьютекс
 
 В проекте один глобальный мьютекс:
@@ -712,6 +891,33 @@ Total : 48889 bytes
 ---
 
 ## Часть 6. Отладочные бонусы
+
+```mermaid
+flowchart LR
+    INIT["<b>debug_init()</b><br/>читает env 1 раз"]
+
+    E1["<b>FT_MALLOC_SCRIBBLE=1</b><br/>malloc → 0xAA<br/>free → 0x55"]
+    E2["<b>FT_MALLOC_ABORT=1</b><br/>invalid / double free<br/>→ stderr + abort()"]
+    E3["<b>FT_MALLOC_VERBOSE=1</b><br/>лог каждого вызова<br/>в stderr"]
+    E4["<b>FT_MALLOC_STACK=1</b><br/>кольцевой буфер 64 записей<br/>+ return address → show_alloc_mem_ex()"]
+
+    INIT --> E1
+    INIT --> E2
+    INIT --> E3
+    INIT --> E4
+
+    classDef init fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+    classDef s fill:#064e3b,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef a fill:#991b1b,stroke:#f87171,stroke-width:1.5px,color:#fef2f2
+    classDef v fill:#78350f,stroke:#fbbf24,stroke-width:1.5px,color:#fffbeb
+    classDef st fill:#581c87,stroke:#c084fc,stroke-width:1.5px,color:#faf5ff
+
+    class INIT init
+    class E1 s
+    class E2 a
+    class E3 v
+    class E4 st
+```
 
 Отладка включается переменными окружения. Они читаются один раз, при первом вызове любой функции, в `debug_init()`:
 
