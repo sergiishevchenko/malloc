@@ -9,6 +9,114 @@
 5. [Потокобезопасность и визуализация](#часть-5-потокобезопасность-и-визуализация)
 6. [Отладочные бонусы](#часть-6-отладочные-бонусы)
 
+## Общая схема работы
+
+```mermaid
+flowchart TD
+    subgraph API ["Публичный API + Потокобезопасность"]
+        direction LR
+        M["<b>malloc(size)</b>"]
+        F["<b>free(ptr)</b>"]
+        R["<b>realloc(ptr, size)</b>"]
+        S["<b>show_alloc_mem(_ex)</b>"]
+    end
+
+    LOCK["<b>pthread_mutex_lock(&g_malloc_mutex)</b><br/>+ debug_init() (env: SCRIBBLE, ABORT, VERBOSE, STACK)"]
+
+    M --> LOCK
+    F --> LOCK
+    R --> LOCK
+    S --> LOCK
+
+    subgraph MALLOC ["1. malloc_unlocked(size)"]
+        direction TB
+        MA["size == 0 → 1<br/><b>align_size()</b> до 16 B"]
+        MCAT{"Категория?<br/><b>zone_type_for_size()</b>"}
+        ML["<b>LARGE (&gt; 1024 B)</b><br/>create_large_zone()<br/>отдельный mmap()"]
+        MFind["<b>TINY (≤ 128) / SMALL (≤ 1024)</b><br/>find_free_block() (First-Fit)"]
+        MNew["Нет места → <b>create_zone()</b><br/>mmap() под ≥ 100 блоков + push_zone()"]
+        MClaim["<b>claim_block()</b><br/>split_block() + free=0<br/>scribble(0xAA) + history<br/>→ <b>block_to_ptr()</b>"]
+
+        MA --> MCAT
+        MCAT -->|LARGE| ML --> MClaim
+        MCAT -->|TINY / SMALL| MFind
+        MFind -->|найден| MClaim
+        MFind -->|нет| MNew --> MClaim
+    end
+
+    subgraph FREE ["2. free_unlocked(ptr)"]
+        direction TB
+        FN{"ptr == NULL?"}
+        FVal{"<b>find_block()</b><br/>валиден и занят?"}
+        FAbort["<b>debug_abort()</b><br/>invalid / double free"]
+        FMark["scribble(0x55) + history<br/><b>block->free = 1</b>"]
+        FCoal["<b>coalesce_block()</b><br/>склейка с соседями ← и →"]
+        FUnmap["<b>try_unmap_zone()</b><br/>пустая зона → munmap()<br/><i>(последняя TINY/SMALL остаётся)</i>"]
+
+        FN -->|да| FEnd["return"]
+        FN -->|нет| FVal
+        FVal -->|нет| FAbort
+        FVal -->|да| FMark --> FCoal --> FUnmap
+    end
+
+    subgraph REALLOC ["3. realloc_unlocked(ptr, size)"]
+        direction TB
+        RChk{"ptr == NULL / size == 0?"}
+        RVal{"<b>find_block()</b><br/>валиден?"}
+        RShrink["<b>aligned ≤ block->size</b><br/>split_block() → тот же ptr"]
+        RGrow["<b>Сосед справа free и хватает</b><br/>поглотить + split_block() → тот же ptr"]
+        RMove["<b>Перенос</b><br/>malloc_unlocked() + memcpy()<br/>+ free_unlocked() → новый ptr"]
+
+        RChk -->|ptr == NULL| MA
+        RChk -->|size == 0| FVal
+        RChk -->|обычный| RVal
+        RVal -->|нет| FAbort
+        RVal -->|уменьшение| RShrink
+        RVal -->|расширение| RGrow
+        RVal -->|нет места| RMove
+    end
+
+    subgraph STATE ["Общее состояние и вывод"]
+        direction LR
+        HEAP["<b>g_heap</b><br/>tiny / small / large зоны<br/><i>отсортированы по адресу</i>"]
+        SHOW["<b>show_alloc_mem(_ex)</b><br/>обход зон, hexdump, history"]
+        DBG["<b>debug_verbose_*()</b><br/>лог в stderr"]
+    end
+
+    LOCK -->|malloc| MA
+    LOCK -->|free| FN
+    LOCK -->|realloc| RChk
+    LOCK -->|show| SHOW
+
+    MClaim -.-> HEAP
+    FUnmap -.-> HEAP
+    SHOW -.-> HEAP
+
+    UNLOCK["<b>pthread_mutex_unlock(&g_malloc_mutex)</b>"]
+    MClaim --> DBG --> UNLOCK
+    FUnmap --> DBG
+    RShrink --> DBG
+    RGrow --> DBG
+    RMove --> DBG
+    SHOW --> UNLOCK
+
+    classDef api fill:#1e293b,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+    classDef lock fill:#312e81,stroke:#818cf8,stroke-width:2px,color:#eef2ff
+    classDef malloc fill:#064e3b,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef free fill:#7f1d1d,stroke:#f87171,stroke-width:1.5px,color:#fef2f2
+    classDef realloc fill:#78350f,stroke:#fbbf24,stroke-width:1.5px,color:#fffbeb
+    classDef state fill:#3b0764,stroke:#c084fc,stroke-width:1.5px,color:#faf5ff
+    classDef err fill:#991b1b,stroke:#ef4444,stroke-width:2px,color:#ffffff
+
+    class M,F,R,S api
+    class LOCK,UNLOCK lock
+    class MA,MCAT,ML,MFind,MNew,MClaim malloc
+    class FN,FVal,FMark,FCoal,FUnmap,FEnd free
+    class RChk,RVal,RShrink,RGrow,RMove realloc
+    class HEAP,SHOW,DBG state
+    class FAbort err
+```
+
 ---
 
 ## Часть 1. Общая идея и структуры данных
