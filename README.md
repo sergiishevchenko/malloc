@@ -221,3 +221,30 @@ Example:
 ```sh
 FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 ./tests/test2
 ```
+
+## Leak check
+
+The system `leaks` tool does not see memory from this allocator and reports `0 leaks` even when blocks are left over. Instead, dump the heap at exit with `show_alloc_mem`: every block still in use is a leak.
+
+```c
+#include <stdlib.h>
+#include "ft_malloc.h"
+
+int	main(void)
+{
+	atexit(show_alloc_mem);
+	...
+}
+```
+
+Build against the library and run:
+
+```sh
+cc -Iincludes my_test.c ./libft_malloc.so -o my_test
+FT_MALLOC_NOCOLOR=1 ./my_test
+```
+
+- `Total : 0 bytes` means no leaks.
+- Any block listed under `TINY` / `SMALL` / `LARGE` is memory that was never freed.
+
+To find where a leaked block was allocated, run with `FT_MALLOC_VERBOSE=1` and look for the `malloc(...) = <address>` line that matches the leaked address.
