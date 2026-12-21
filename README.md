@@ -101,9 +101,9 @@ flowchart LR
 flowchart TB
     REQ["<b>malloc(size)</b>"]
 
-    T["🟢 <b>TINY</b><br/>1 – 128 B<br/>page-rounded <code>t_zone + 100 × (t_block + 128)</code>"]
-    S["🔵 <b>SMALL</b><br/>129 – 1024 B<br/>page-rounded <code>t_zone + 100 × (t_block + 1024)</code>"]
-    L["🟣 <b>LARGE</b><br/>&gt; 1024 B<br/>one mapping per allocation"]
+    T["🟢 <b>TINY</b><br/>1 – 128 B<br/>16 384 B (4 KB / 16 KB pages)"]
+    S["🔵 <b>SMALL</b><br/>129 – 1024 B<br/>106 496 B (4 KB) · 114 688 B (16 KB)"]
+    L["🟣 <b>LARGE</b><br/>&gt; 1024 B<br/>page-rounded <code>64 + size</code> (min 1 page)"]
 
     REQ -->|"≤ 128 B"| T
     REQ -->|"129 – 1024 B"| S
@@ -120,13 +120,11 @@ flowchart TB
     class L large
 ```
 
-| Category | Payload | Zone size |
-|----------|---------|-----------|
-| 🟢 **TINY** | 1 – 128 B | page-rounded `t_zone + 100 × (t_block + 128)` |
-| 🔵 **SMALL** | 129 – 1024 B | page-rounded `t_zone + 100 × (t_block + 1024)` |
-| 🟣 **LARGE** | > 1024 B | one mapping per allocation |
-
-On a typical 64-bit machine with 4096-byte pages that is **16384** bytes for TINY and **106496** for SMALL.
+| Category | Payload | Formula | 4 KB page (Linux) | 16 KB page (macOS ARM) |
+|----------|---------|---------|-------------------|------------------------|
+| 🟢 **TINY** | 1 – 128 B | `t_zone + 100 × (t_block + 128)` (16 032 B) | **16 384 B** (4 pages) | **16 384 B** (1 page) |
+| 🔵 **SMALL** | 129 – 1024 B | `t_zone + 100 × (t_block + 1024)` (105 632 B) | **106 496 B** (26 pages) | **114 688 B** (7 pages) |
+| 🟣 **LARGE** | > 1024 B | `t_zone + t_block + aligned_size` | min **4 096 B** (1+ pages) | min **16 384 B** (1+ pages) |
 
 ## Build
 
