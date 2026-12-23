@@ -366,3 +366,137 @@ gcc -o test6 test6.c -L. -lft_malloc
 | Debug env-переменные | `FT_MALLOC_*` |
 | Hex dump зон | `show_alloc_mem_ex` + `hexdump_mem` |
 | История аллокаций | `debug` history / stack |
+
+---
+
+## Реальные команды для ручной проверки
+
+Команды ниже позволяют проверить библиотеку вживую, без тестовых бинарников.
+
+### 1. Проверить сборку и экспортируемые символы
+
+```sh
+make
+ls -la libft_malloc*.so
+nm -gU libft_malloc.so | grep -E " (malloc|free|realloc|show_alloc_mem)"
+```
+
+На Linux вместо `nm -gU` используй `nm -D --defined-only libft_malloc.so`.
+
+Убедиться, что нет лишних зависимостей:
+
+```sh
+# macOS
+otool -L libft_malloc.so
+
+# Linux
+ldd libft_malloc.so
+```
+
+### 2. Запустить реальные системные утилиты с нашим `malloc`
+
+**macOS:**
+
+```sh
+DYLD_LIBRARY_PATH=. DYLD_INSERT_LIBRARIES=./libft_malloc.so DYLD_FORCE_FLAT_NAMESPACE=1 ls -la
+DYLD_LIBRARY_PATH=. DYLD_INSERT_LIBRARIES=./libft_malloc.so DYLD_FORCE_FLAT_NAMESPACE=1 cat Makefile > /dev/null
+DYLD_LIBRARY_PATH=. DYLD_INSERT_LIBRARIES=./libft_malloc.so DYLD_FORCE_FLAT_NAMESPACE=1 grep -n "malloc" src/*.c
+```
+
+**Linux:**
+
+```sh
+LD_PRELOAD=./libft_malloc.so ls -la
+LD_PRELOAD=./libft_malloc.so cat Makefile > /dev/null
+LD_PRELOAD=./libft_malloc.so grep -n "malloc" src/*.c
+```
+
+Чтобы убедиться, что утилита действительно вызывает **наш** `malloc`, добавь `FT_MALLOC_VERBOSE=1`:
+
+```sh
+# macOS
+FT_MALLOC_VERBOSE=1 DYLD_LIBRARY_PATH=. DYLD_INSERT_LIBRARIES=./libft_malloc.so DYLD_FORCE_FLAT_NAMESPACE=1 ls 2>&1 | head -20
+
+# Linux
+FT_MALLOC_VERBOSE=1 LD_PRELOAD=./libft_malloc.so ls 2>&1 | head -20
+```
+
+В выводе появятся строки вида `● malloc(...) = 0x...` и `● free(0x...)`.
+
+### 3. Быстро проверить на своей мини-программе
+
+```sh
+cat << 'EOF' > /tmp/demo.c
+#include <stdio.h>
+#include <string.h>
+#include "ft_malloc.h"
+
+int	main(void)
+{
+	char	*s = malloc(16);
+
+	strcpy(s, "hello malloc");
+	s = realloc(s, 64);
+	strcat(s, "!");
+	show_alloc_mem_ex();
+	free(s);
+	return (0);
+}
+EOF
+cc -Iincludes /tmp/demo.c ./libft_malloc.so -o /tmp/demo
+FT_MALLOC_STACK=1 /tmp/demo
+```
+
+### 4. Проверить свою программу на утечки памяти
+
+Добавь `atexit(show_alloc_mem);` в начало `main`:
+
+```sh
+cat << 'EOF' > /tmp/leak_check.c
+#include <stdlib.h>
+#include "ft_malloc.h"
+
+int	main(void)
+{
+	char	*a = malloc(32);
+	char	*b = malloc(200);
+
+	atexit(show_alloc_mem);
+	free(a);
+	(void)b;
+	return (0);
+}
+EOF
+cc -Iincludes /tmp/leak_check.c ./libft_malloc.so -o /tmp/leak_check
+FT_MALLOC_VERBOSE=1 /tmp/leak_check
+```
+
+- `Total : 0 bytes` — утечек нет.
+- Если в `Total` больше нуля — показанные блоки не были освобождены (по адресу из `FT_MALLOC_VERBOSE=1` легко найти соответствующий `malloc`).
+
+### 5. Проверить отладочные режимы (`SCRIBBLE`, `ABORT`)
+
+```sh
+# Затирание памяти: 0xAA при malloc, 0x55 при free
+FT_MALLOC_SCRIBBLE=1 /tmp/demo
+
+# Падение через abort() на двойном free
+cat << 'EOF' > /tmp/dfree.c
+#include "ft_malloc.h"
+
+int	main(void)
+{
+	void	*p = malloc(32);
+	void	*q = malloc(32);
+
+	free(p);
+	free(p);
+	free(q);
+	return (0);
+}
+EOF
+cc -Iincludes /tmp/dfree.c ./libft_malloc.so -o /tmp/dfree
+FT_MALLOC_ABORT=1 /tmp/dfree
+```
+
+Ожидается сообщение `ft_malloc: double free` и завершение по `SIGABRT`.
