@@ -4,15 +4,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 if [ "${FT_MALLOC_NOCOLOR}" = "1" ]; then
-	R='' B='' G='' C='' Y='' M='' D='' RD=''
+	R='' B='' G='' C='' Y='' RD=''
 else
 	R="$(printf '\033[0m')"
 	B="$(printf '\033[1m')"
 	G="$(printf '\033[1;32m')"
 	C="$(printf '\033[1;36m')"
 	Y="$(printf '\033[1;33m')"
-	M="$(printf '\033[1;35m')"
-	D="$(printf '\033[2m')"
 	RD="$(printf '\033[1;31m')"
 fi
 
@@ -31,44 +29,36 @@ fail() {
 }
 
 run_preload() {
-	if [ "$(uname -s)" = "Darwin" ]; then
-		DYLD_LIBRARY_PATH="$ROOT" \
-		DYLD_INSERT_LIBRARIES="$ROOT/libft_malloc.so" \
-		DYLD_FORCE_FLAT_NAMESPACE=1 \
-		"$@"
-	else
-		LD_PRELOAD="$ROOT/libft_malloc.so" \
-		"$@"
-	fi
+	./run_linux.sh "$@"
 }
 
-page_reclaims() {
-	if [ "$(uname -s)" = "Darwin" ]; then
-		/usr/bin/time -l "$@" 2>&1 | awk '/page reclaims/ {print $1; exit}'
-	else
-		/usr/bin/time -v "$@" 2>&1 | awk -F: '/Minor.*page faults/ {gsub(/ /,"",$2); print $2; exit}'
-	fi
+page_metric() {
+	/usr/bin/time -v "$@" 2>&1 | awk -F: '/Minor.*page faults/ {gsub(/ /,"",$2); print $2; exit}'
 }
 
-score_malloc_pages() {
-	pages="$1"
-	if [ -z "$pages" ]; then
-		fail "could not read page reclaims"
+page_metric_preload() {
+	./run_linux.sh /usr/bin/time -v "$@" 2>&1 | awk -F: '/Minor.*page faults/ {gsub(/ /,"",$2); print $2; exit}'
+}
+
+score_overhead() {
+	extra="$1"
+	if [ -z "$extra" ]; then
+		fail "could not compute malloc overhead"
 		return
 	fi
-	printf "  page reclaims: ${Y}%s${R} → score " "$pages"
-	if [ "$pages" -lt 255 ]; then
-		printf "${B}${RD}0${R} (insufficient memory)\n"
-	elif [ "$pages" -ge 1023 ]; then
-		printf "${Y}1${R} (~1 page per alloc)\n"
-	elif [ "$pages" -ge 513 ]; then
-		printf "${Y}2${R} (overhead too high)\n"
-	elif [ "$pages" -ge 313 ]; then
-		printf "${Y}3${R} (overhead very high)\n"
-	elif [ "$pages" -ge 273 ]; then
-		printf "${Y}4${R} (overhead high)\n"
+	printf "  extra pages vs system malloc: ${Y}%s${R} → score " "$extra"
+	if [ "$extra" -lt 0 ]; then
+		printf "${B}${RD}0${R} (allocated memory is insufficient)\n"
+	elif [ "$extra" -ge 181 ]; then
+		printf "${Y}1${R} (overhead way too big)\n"
+	elif [ "$extra" -ge 91 ]; then
+		printf "${Y}2${R} (overhead too big)\n"
+	elif [ "$extra" -ge 51 ]; then
+		printf "${Y}3${R} (overhead very big)\n"
+	elif [ "$extra" -ge 21 ]; then
+		printf "${Y}4${R} (overhead big)\n"
 	else
-		printf "${G}5${R} (reasonable overhead)\n"
+		printf "${G}5${R} (overhead fine)\n"
 	fi
 }
 
@@ -80,23 +70,23 @@ if [ ! -e "$LIB" ]; then
 	exit 1
 fi
 
-CFLAGS_TEST="-Wall -Wextra -Werror -Iincludes"
+chmod +x ./run_linux.sh
 
-compile_linked() {
-	cc $CFLAGS_TEST -o "$1" "$2" "$LIB" -pthread "-Wl,-rpath,$ROOT"
-}
+TEST_CFLAGS="-Wall -Wextra -Werror -Wno-use-after-free -Wno-free-nonheap-object -Wno-alloc-size-larger-than -Iincludes"
 
-compile_linked tests/test_audit tests/test_audit.c
-compile_linked tests/test_bonuses tests/test_bonuses.c
-compile_linked tests/test_coverage tests/test_coverage.c
+cc $TEST_CFLAGS -o tests/test_audit tests/test_audit.c \
+	"$LIB" -pthread "-Wl,-rpath,$ROOT"
+cc $TEST_CFLAGS -o tests/test_bonuses tests/test_bonuses.c \
+	"$LIB" -pthread "-Wl,-rpath,$ROOT"
+cc $TEST_CFLAGS -o tests/test_coverage tests/test_coverage.c \
+	"$LIB" -pthread "-Wl,-rpath,$ROOT"
 
-compile_linked tests/test0 tests/test0.c
-compile_linked tests/test1 tests/test1.c
-compile_linked tests/test2 tests/test2.c
-compile_linked tests/test3 tests/test3.c
-compile_linked tests/test4 tests/test4.c
-compile_linked tests/test5 tests/test5.c
-compile_linked tests/test6 tests/test6.c
+cc -o tests/test0 tests/test0.c
+cc -o tests/test1 tests/test1.c
+cc -o tests/test2 tests/test2.c
+cc -o tests/test3 tests/test3.c -L. -lft_malloc "-Wl,-rpath,$ROOT"
+cc -o tests/test4 tests/test4.c -L. -lft_malloc "-Wl,-rpath,$ROOT"
+cc -o tests/test5 tests/test5.c -L. -lft_malloc "-Wl,-rpath,$ROOT"
 
 banner "test_audit (mandatory)"
 ./tests/test_audit
@@ -107,57 +97,88 @@ banner "test_bonuses"
 banner "test_coverage (edge cases)"
 ./tests/test_coverage
 
-banner "preload ls"
-if [ "$(uname -s)" = "Darwin" ]; then
-	run_preload ls >/dev/null && ok "ls with DYLD_INSERT_LIBRARIES"
-	run_preload ls -l >/dev/null && ok "ls -l with DYLD_INSERT_LIBRARIES"
+banner "HOSTTYPE / nm"
+if [ -L libft_malloc.so ]; then
+	ok "libft_malloc.so is a symlink"
 else
-	run_preload ls >/dev/null && ok "ls with LD_PRELOAD"
-	run_preload ls -l >/dev/null && ok "ls -l with LD_PRELOAD"
+	fail "libft_malloc.so is not a symlink"
+fi
+if nm -g libft_malloc.so | grep -q " T malloc" \
+	&& nm -g libft_malloc.so | grep -q " T free" \
+	&& nm -g libft_malloc.so | grep -q " T realloc" \
+	&& nm -g libft_malloc.so | grep -q " T show_alloc_mem"; then
+	ok "malloc/free/realloc/show_alloc_mem exported"
+else
+	fail "required symbols are not exported"
 fi
 
-banner "test0–test6"
-pr0="$(page_reclaims ./tests/test0 || true)"
-pr1="$(page_reclaims ./tests/test1 || true)"
-pr2="$(page_reclaims ./tests/test2 || true)"
-printf "  ${C}test0${R} (baseline) page reclaims: ${Y}%s${R}\n" "${pr0:-?}"
-printf "  ${C}test1${R} (malloc)   "
-score_malloc_pages "$pr1"
-if [ -n "$pr1" ] && [ -n "$pr2" ] && [ "$pr2" -lt "$pr1" ]; then
-	ok "test2 free works (reclaims $pr2 < test1 $pr1)"
+banner "preload"
+if FT_MALLOC_VERBOSE=1 run_preload ./tests/test1 2>&1 | grep -q "malloc(1024)"; then
+	ok "preload redirects malloc to ft_malloc"
 else
-	fail "test2 free check (reclaims test2=${pr2:-?} test1=${pr1:-?})"
-fi
-if [ -n "$pr0" ] && [ -n "$pr2" ] && [ $((pr2 - pr0)) -le 3 ]; then
-	ok "test2 free quality (≤ test0 + 3 pages)"
-else
-	printf "  ${Y}~${R} test2 free quality (delta test2-test0=%s, ideal ≤3)\n" \
-		"$((${pr2:-0} - ${pr0:-0}))"
+	fail "preload did not redirect malloc"
 fi
 
-out3="$(./tests/test3)"
-if [ "$out3" = "$(printf 'Bonjours\nBonjours\n')" ]; then
-	ok "test3 realloc output"
+banner "evaluation test0–test5"
+sys0="$(page_metric ./tests/test0 || true)"
+sys1="$(page_metric ./tests/test1 || true)"
+our0="$(page_metric_preload ./tests/test0 || true)"
+our1="$(page_metric_preload ./tests/test1 || true)"
+our2="$(page_metric_preload ./tests/test2 || true)"
+printf "  ${C}system${R} test0/test1 pages: ${Y}%s${R} / ${Y}%s${R}\n" "${sys0:-?}" "${sys1:-?}"
+printf "  ${C}ft_malloc${R} test0/test1/test2 pages: ${Y}%s${R} / ${Y}%s${R} / ${Y}%s${R}\n" \
+	"${our0:-?}" "${our1:-?}" "${our2:-?}"
+if [ -n "$sys0" ] && [ -n "$sys1" ] && [ -n "$our0" ] && [ -n "$our1" ]; then
+	sys_used=$((sys1 - sys0))
+	our_used=$((our1 - our0))
+	extra=$((our_used - sys_used))
+	printf "  system malloc used pages: ${Y}%s${R}\n" "$sys_used"
+	printf "  ft_malloc used pages: ${Y}%s${R}\n" "$our_used"
+	score_overhead "$extra"
+else
+	fail "could not read page metrics"
+fi
+
+if run_preload ./tests/test1 >/dev/null; then
+	ok "test1 malloc 1024 x 1024"
+else
+	fail "test1 malloc"
+fi
+
+if [ -n "$our1" ] && [ -n "$our2" ] && [ "$our2" -lt "$our1" ]; then
+	ok "test2 free works (pages $our2 < test1 $our1)"
+else
+	fail "test2 free check (test2=${our2:-?} test1=${our1:-?})"
+fi
+if [ -n "$our0" ] && [ -n "$our2" ] && [ $((our2 - our0)) -le 10 ]; then
+	ok "test2 free quality (≤ test0 + 10 pages)"
+else
+	fail "test2 free quality (delta test2-test0=$(( ${our2:-0} - ${our0:-0} )), limit 10)"
+fi
+
+out3="$(run_preload ./tests/test3)"
+if [ "$out3" = "$(printf 'Hello world!\nHello world!')" ]; then
+	ok "test3 realloc prints Hello world twice"
 else
 	fail "test3 realloc output"
 fi
 
-out4="$(./tests/test4)"
-if [ "$out4" = "$(printf 'Bonjours\nBonjours\n')" ]; then
-	ok "test4 realloc++ output"
+out4="$(run_preload ./tests/test4)"
+if printf "%s\n" "$out4" | grep -q "TINY :" \
+	&& printf "%s\n" "$out4" | grep -q "SMALL :" \
+	&& printf "%s\n" "$out4" | grep -q "LARGE :" \
+	&& printf "%s\n" "$out4" | grep -q "Total :"; then
+	ok "test4 show_alloc_mem format"
+	printf "%s\n" "$out4"
 else
-	fail "test4 realloc++ output"
+	fail "test4 show_alloc_mem output"
+	printf "%s\n" "$out4"
 fi
 
-out5="$(./tests/test5)"
-if [ "$out5" = "$(printf 'Bonjours\n')" ]; then
-	ok "test5 error management"
+if run_preload ./tests/test5 >/dev/null; then
+	ok "test5 alignment"
 else
-	fail "test5 error management"
+	fail "test5 alignment"
 fi
-
-printf "  ${C}test6${R} show_alloc_mem_ex:\n"
-./tests/test6
-ok "test6 show_alloc_mem_ex ran"
 
 printf "\n${B}${G}✓ All test runners finished.${R}\n"

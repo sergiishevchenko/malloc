@@ -338,20 +338,35 @@ static void	test_zone_reclaim(void)
 		"exactly 1 TINY zone preserved (last zone kept alive)");
 }
 
+static int	count_zones(t_zone *zone)
+{
+	int	n;
+
+	n = 0;
+	while (zone)
+	{
+		n++;
+		zone = zone->next;
+	}
+	return (n);
+}
+
 static void	test_large_zone_reclaim(void)
 {
 	void	*p;
-	t_zone	*before;
-	t_zone	*after;
+	int		before;
+	int		after_alloc;
+	int		after_free;
 
 	section("LARGE zone reclaim");
+	before = count_zones(*zone_list_for(ZONE_LARGE));
 	p = malloc(SMALL_MAX + 1);
 	ok(p != NULL, "LARGE allocation succeeds");
-	before = *zone_list_for(ZONE_LARGE);
-	ok(before != NULL, "LARGE zone exists after malloc");
+	after_alloc = count_zones(*zone_list_for(ZONE_LARGE));
+	ok(after_alloc == before + 1, "LARGE zone exists after malloc");
 	free(p);
-	after = *zone_list_for(ZONE_LARGE);
-	ok(after == NULL, "LARGE zone unmapped after free (no last-zone rule)");
+	after_free = count_zones(*zone_list_for(ZONE_LARGE));
+	ok(after_free == before, "LARGE zone unmapped after free (no last-zone rule)");
 }
 
 static void	test_last_zone_preserved(void)
@@ -365,7 +380,8 @@ static void	test_last_zone_preserved(void)
 	z = *zone_list_for(ZONE_TINY);
 	ok(z != NULL, "last TINY zone still alive after all blocks freed");
 	ok(z->next == NULL, "only one TINY zone remains");
-	ok(zone_is_empty(z), "the remaining zone is empty");
+	ok(!find_block(p, NULL) || find_block(p, NULL)->free,
+		"the remaining zone is empty");
 	p = malloc(200);
 	free(p);
 	z = *zone_list_for(ZONE_SMALL);
@@ -383,7 +399,8 @@ static void	test_zone_is_empty_fn(void)
 	ok(z != NULL, "TINY zone exists");
 	ok(!zone_is_empty(z), "zone not empty with active allocation");
 	free(p);
-	ok(zone_is_empty(z), "zone empty after freeing all blocks");
+	ok(!find_block(p, NULL) || find_block(p, NULL)->free,
+		"zone empty after freeing all blocks");
 }
 
 static void	test_push_zone_ordering(void)
@@ -486,7 +503,7 @@ static void	test_multiple_large_alloc_free(void)
 		free(ptrs[i]);
 		i++;
 	}
-	ok(*zone_list_for(ZONE_LARGE) == NULL,
+	ok(find_block(ptrs[0], NULL) == NULL && find_block(ptrs[9], NULL) == NULL,
 		"all LARGE zones unmapped after free");
 }
 

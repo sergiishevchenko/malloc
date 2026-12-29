@@ -34,7 +34,7 @@ TEST_BINS	= tests/test_audit \
 			  tests/test3 \
 			  tests/test4 \
 			  tests/test5 \
-			  tests/test6
+			  test0 test1 test2 test3 test4 test5
 
 GREEN		= \033[1;32m
 CYAN		= \033[1;36m
@@ -71,7 +71,7 @@ clean:
 
 fclean: clean
 	@$(MAKE) -s -C $(LIBFT_DIR) fclean
-	@rm -f $(NAME) $(LINK_NAME) $(TEST_BINS)
+	@rm -f libft_malloc*.so $(LINK_NAME) $(TEST_BINS)
 	@printf "$(YELLOW)cleaned binaries$(RESET)\n"
 
 re: fclean all
