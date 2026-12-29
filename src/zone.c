@@ -20,7 +20,7 @@ t_zone	*create_zone(t_zone_type type)
 
 	size = zone_size_for(type);
 	zone = (t_zone *)mmap(NULL, size, PROT_READ | PROT_WRITE,
-			MAP_ANON | MAP_PRIVATE, -1, 0);
+			MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
 	if (zone == MAP_FAILED)
 		return (NULL);
 	zone->size = size;
@@ -47,7 +47,7 @@ t_zone	*create_large_zone(size_t size)
 	total = headers + size;
 	total = ((total + page - 1) / page) * page;
 	zone = (t_zone *)mmap(NULL, total, PROT_READ | PROT_WRITE,
-			MAP_ANON | MAP_PRIVATE, -1, 0);
+			MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
 	if (zone == MAP_FAILED)
 		return (NULL);
 	zone->size = total;

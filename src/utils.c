@@ -8,13 +8,10 @@ static char	hex_digit(unsigned char n)
 
 int	ft_color_enabled(int fd)
 {
-	const char	*env;
-
-	env = getenv("FT_MALLOC_NOCOLOR");
-	if (env && env[0] == '1')
+	debug_init();
+	if (g_heap.debug.nocolor)
 		return (0);
-	env = getenv("FT_MALLOC_COLOR");
-	if (env && env[0] == '1')
+	if (g_heap.debug.force_color)
 		return (1);
 	return (isatty(fd));
 }

@@ -16,6 +16,10 @@ void	debug_init(void)
 	g_heap.debug.verbose = (val && val[0] == '1');
 	val = getenv("FT_MALLOC_STACK");
 	g_heap.debug.stack = (val && val[0] == '1');
+	val = getenv("FT_MALLOC_NOCOLOR");
+	g_heap.debug.nocolor = (val && val[0] == '1');
+	val = getenv("FT_MALLOC_COLOR");
+	g_heap.debug.force_color = (val && val[0] == '1');
 	ft_bzero(g_heap.debug.history, sizeof(g_heap.debug.history));
 	g_heap.debug.history_index = 0;
 }

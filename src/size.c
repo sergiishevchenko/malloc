@@ -13,11 +13,7 @@ size_t	get_page_size(void)
 {
 	long	page;
 
-#ifdef __APPLE__
-	page = getpagesize();
-#else
 	page = sysconf(_SC_PAGESIZE);
-#endif
 	if (page <= 0)
 		return (4096);
 	return ((size_t)page);

@@ -9,14 +9,9 @@
 # include <stdint.h>
 # include <limits.h>
 # include <sys/mman.h>
-# include <sys/resource.h>
 # include <unistd.h>
 # include <pthread.h>
 # include <stdlib.h>
-
-# ifndef MAP_ANON
-#  define MAP_ANON MAP_ANONYMOUS
-# endif
 
 # define ALIGNMENT			16
 # define TINY_MAX			128
@@ -83,6 +78,8 @@ typedef struct s_debug
 	int				abort_on_error;
 	int				verbose;
 	int				stack;
+	int				nocolor;
+	int				force_color;
 	int				initialized;
 	void			*caller;
 	t_alloc_record	history[HISTORY_SIZE];

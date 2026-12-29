@@ -3,6 +3,11 @@
 t_heap			g_heap = {0};
 pthread_mutex_t	g_malloc_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+__attribute__((constructor)) static void	malloc_boot(void)
+{
+	debug_init();
+}
+
 t_zone	**zone_list_for(t_zone_type type)
 {
 	if (type == ZONE_TINY)
