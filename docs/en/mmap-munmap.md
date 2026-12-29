@@ -6,7 +6,7 @@ System calls through which `ft_malloc` obtains memory from the OS and returns it
 
 ## 1. Why the allocator needs them
 
-The kernel does not hand out “32 bytes for `malloc(32)`”. It works with virtual memory **pages** (often 4096 bytes; on Apple Silicon commonly 16384).
+The kernel does not hand out “32 bytes for `malloc(32)`”. It works with virtual memory **pages** (usually 4096 bytes).
 
 Project scheme:
 
@@ -78,18 +78,10 @@ In `ft_malloc`: `PROT_READ | PROT_WRITE` — heap data, not code.
 |------|---------|
 | `MAP_PRIVATE` | changes visible only to this process (copy-on-write for files) |
 | `MAP_SHARED` | changes are shared (often with a file / other processes) |
-| `MAP_ANON` / `MAP_ANONYMOUS` | memory not from a file |
+| `MAP_ANONYMOUS` | memory not from a file |
 | `MAP_FIXED` | hard at address `addr` (dangerous; not in the project) |
 
 Anonymous + private — the standard way to get a “heap chunk from the kernel”.
-
-The project header has macOS/Linux compatibility:
-
-```c
-#ifndef MAP_ANON
-# define MAP_ANON MAP_ANONYMOUS
-#endif
-```
 
 ---
 
@@ -99,7 +91,7 @@ Both TINY/SMALL and LARGE use the same pattern:
 
 ```c
 zone = (t_zone *)mmap(NULL, size, PROT_READ | PROT_WRITE,
-		MAP_ANON | MAP_PRIVATE, -1, 0);
+		MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
 if (zone == MAP_FAILED)
 	return (NULL);
 ```
@@ -111,7 +103,7 @@ Field-by-field:
 | `addr` | `NULL` | the kernel chooses the address |
 | `length` | zone size (page-multiple) | whole mapping for one `t_zone` |
 | `prot` | read+write | store metadata and payload |
-| `flags` | `MAP_ANON \| MAP_PRIVATE` | anonymous private memory |
+| `flags` | `MAP_ANONYMOUS \| MAP_PRIVATE` | anonymous private memory |
 | `fd` | `-1` | no file |
 | `offset` | `0` | unused for anon |
 
@@ -143,7 +135,7 @@ total = ((total + page - 1) / page) * page;
 
 So `zone->size` matches what is later passed to `munmap`, and there is no confusion “requested X, system gave Y”.
 
-To learn the page size: `sysconf(_SC_PAGESIZE)` / on Apple — `getpagesize()` (`size.c`).
+To learn the page size: `sysconf(_SC_PAGESIZE)` (`size.c`).
 
 ---
 
@@ -250,7 +242,7 @@ For understanding the allocator it is enough: a successful `mmap` gave a valid r
 | `src/zone.c` → `create_large_zone` | `mmap` for LARGE |
 | `src/zone.c` → `try_unmap_zone` | `munmap` of empty zones |
 | `src/size.c` → `get_page_size` / `zone_size_for` | page size and mapping length |
-| `includes/ft_malloc.h` | `#include <sys/mman.h>`, `MAP_ANON` |
+| `includes/ft_malloc.h` | `#include <sys/mman.h>`, `MAP_ANONYMOUS` |
 
 Public `malloc`/`free` do not call the syscalls themselves — only through zone create/destroy.
 
@@ -261,7 +253,7 @@ Public `malloc`/`free` do not call the syscalls themselves — only through zone
 ```c
 /* take */
 ptr = mmap(NULL, len, PROT_READ | PROT_WRITE,
-    MAP_ANON | MAP_PRIVATE, -1, 0);
+    MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
 if (ptr == MAP_FAILED) /* error */
 
 /* give back */

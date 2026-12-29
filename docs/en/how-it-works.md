@@ -21,7 +21,7 @@ Replace the system allocator with your own shared library:
 
 Memory from the OS is obtained only through **`mmap` / `munmap`**, not through libc `malloc`.
 
-The build result is `libft_malloc_<HOSTTYPE>.so` and the symlink `libft_malloc.so`. Programs either link against it, or replace the allocator via `LD_PRELOAD` / `DYLD_INSERT_LIBRARIES`.
+The build result is `libft_malloc_<HOSTTYPE>.so` and the symlink `libft_malloc.so`. Programs either link against it, or replace the allocator via `LD_PRELOAD`.
 
 ---
 
@@ -294,7 +294,7 @@ one zone (one mmap):
    - slot = `sizeof(t_block) + max_payload`;
    - need = `sizeof(t_zone) + 100 * slot`;
    - round up to page size.
-2. `mmap(MAP_ANON | MAP_PRIVATE)`.
+2. `mmap(MAP_ANONYMOUS | MAP_PRIVATE)`.
 3. Fill the `t_zone` header.
 4. `init_zone_block`: right after the zone, one **free** block covering the remaining space.
 
@@ -496,11 +496,7 @@ make test     # ./tests/run.sh
 Preload (the “like a real malloc” test idea):
 
 ```sh
-# Linux
 LD_PRELOAD=./libft_malloc.so ls
-
-# macOS
-DYLD_INSERT_LIBRARIES=./libft_malloc.so DYLD_FORCE_FLAT_NAMESPACE=1 ls
 ```
 
 The dynamic linker resolves `malloc`/`free`/`realloc` symbols to your library before the system one.

@@ -21,7 +21,7 @@
 
 Память у ОС берётся только через **`mmap` / `munmap`**, не через libc `malloc`.
 
-Результат сборки — `libft_malloc_<HOSTTYPE>.so` и симлинк `libft_malloc.so`. Программы либо линкуются с ним, либо подменяют аллокатор через `LD_PRELOAD` / `DYLD_INSERT_LIBRARIES`.
+Результат сборки — `libft_malloc_<HOSTTYPE>.so` и симлинк `libft_malloc.so`. Программы либо линкуются с ним, либо подменяют аллокатор через `LD_PRELOAD`.
 
 ---
 
@@ -532,7 +532,7 @@ g_heap
    - слот = `sizeof(t_block) + max_payload`;
    - нужно = `sizeof(t_zone) + 100 * slot`;
    - округление вверх до page size.
-2. `mmap(MAP_ANON | MAP_PRIVATE)`.
+2. `mmap(MAP_ANONYMOUS | MAP_PRIVATE)`.
 3. Заполняется заголовок `t_zone`.
 4. `init_zone_block`: сразу за зоной один **свободный** блок на всю оставшуюся площадь.
 
@@ -734,11 +734,7 @@ make test     # ./tests/run.sh
 Preload (смысл теста «как настоящий malloc»):
 
 ```sh
-# Linux
 LD_PRELOAD=./libft_malloc.so ls
-
-# macOS
-DYLD_INSERT_LIBRARIES=./libft_malloc.so DYLD_FORCE_FLAT_NAMESPACE=1 ls
 ```
 
 Динамический линкер резолвит символы `malloc`/`free`/`realloc` в вашу библиотеку раньше системной.

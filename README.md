@@ -101,8 +101,8 @@ flowchart LR
 flowchart TB
     REQ["<b>malloc(size)</b>"]
 
-    T["🟢 <b>TINY</b><br/>1 – 128 B<br/>16 384 B (4 KB / 16 KB pages)"]
-    S["🔵 <b>SMALL</b><br/>129 – 1024 B<br/>106 496 B (4 KB) · 114 688 B (16 KB)"]
+    T["🟢 <b>TINY</b><br/>1 – 128 B<br/>16 384 B (4 KB pages)"]
+    S["🔵 <b>SMALL</b><br/>129 – 1024 B<br/>106 496 B (4 KB pages)"]
     L["🟣 <b>LARGE</b><br/>&gt; 1024 B<br/>page-rounded <code>64 + size</code> (min 1 page)"]
 
     REQ -->|"≤ 128 B"| T
@@ -120,11 +120,11 @@ flowchart TB
     class L large
 ```
 
-| Category | Payload | Formula | 4 KB page (Linux) | 16 KB page (macOS ARM) |
-|----------|---------|---------|-------------------|------------------------|
-| 🟢 **TINY** | 1 – 128 B | `t_zone + 100 × (t_block + 128)` (16 032 B) | **16 384 B** (4 pages) | **16 384 B** (1 page) |
-| 🔵 **SMALL** | 129 – 1024 B | `t_zone + 100 × (t_block + 1024)` (105 632 B) | **106 496 B** (26 pages) | **114 688 B** (7 pages) |
-| 🟣 **LARGE** | > 1024 B | `t_zone + t_block + aligned_size` | min **4 096 B** (1+ pages) | min **16 384 B** (1+ pages) |
+| Category | Payload | Formula | 4 KB page |
+|----------|---------|---------|-----------|
+| 🟢 **TINY** | 1 – 128 B | `t_zone + 100 × (t_block + 128)` (16 032 B) | **16 384 B** (4 pages) |
+| 🔵 **SMALL** | 129 – 1024 B | `t_zone + 100 × (t_block + 1024)` (105 632 B) | **106 496 B** (26 pages) |
+| 🟣 **LARGE** | > 1024 B | `t_zone + t_block + aligned_size` | min **4 096 B** (1+ pages) |
 
 ## Build
 
@@ -136,21 +136,14 @@ make fclean
 make re
 ```
 
-`HOSTTYPE` defaults to `uname -m`_`uname -s` (e.g. `aarch64_Linux`, `arm64_Darwin`).
+`HOSTTYPE` defaults to `uname -m`_`uname -s` (e.g. `x86_64_Linux`).
 
 ## Usage
 
 Link against the shared library, or preload it over the system allocator:
 
 ```sh
-# Linux
 LD_PRELOAD=./libft_malloc.so ls
-
-# macOS
-DYLD_LIBRARY_PATH=. \
-DYLD_INSERT_LIBRARIES=./libft_malloc.so \
-DYLD_FORCE_FLAT_NAMESPACE=1 \
-ls
 ```
 
 Exported symbols:
@@ -190,13 +183,10 @@ Runs:
 | `test_audit` | Mandatory part: zones, alignment, API, `show_alloc_mem` |
 | `test_bonuses` | Bonus part: threads, defragmentation, `show_alloc_mem_ex`, debug env |
 | `test_coverage` | Internal helpers, invalid / double free, realloc paths, zone reclaim |
-| `test0`–`test6` | Page-reclaim / realloc / dump correction cases |
-| preload `ls` | Real-world smoke test |
+| `test0`–`test5` | Official evaluation-scale cases |
+| preload | Confirms `run_linux.sh` redirects `malloc` |
 
-`test0.c`–`test6.c` are the classic 42 malloc correction cases. Local copies came from public mirrors:
-
-- https://github.com/0x050f/malloc (`tests/`)
-- https://github.com/gbersac/malloc-42 (`test/`)
+`test0.c`–`test5.c` are the evaluation attachments. The Russian walkthrough is in [`docs/ru/evaluation.md`](docs/ru/evaluation.md).
 
 Verbose log (slot reuse visible after free):
 
@@ -222,7 +212,7 @@ FT_MALLOC_VERBOSE=1 FT_MALLOC_SCRIBBLE=1 ./tests/test2
 
 ## Leak check
 
-The system `leaks` tool does not see memory from this allocator and reports `0 leaks` even when blocks are left over. Instead, dump the heap at exit with `show_alloc_mem`: every block still in use is a leak.
+Dump the heap at exit with `show_alloc_mem`: every block still in use is a leak.
 
 ```c
 #include <stdlib.h>

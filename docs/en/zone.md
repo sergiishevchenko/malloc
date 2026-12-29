@@ -44,7 +44,7 @@ flowchart TB
 
 ## 1. Why a zone is needed
 
-The kernel via `mmap` hands back **pages** (4K / 16K), not “32 bytes”.  
+The kernel via `mmap` hands back **pages** (usually 4K), not “32 bytes”.  
 A zone is one such region plus a `t_zone` header at the start.
 
 | Level | Unit | Who creates it |

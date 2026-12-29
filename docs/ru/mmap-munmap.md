@@ -6,7 +6,7 @@
 
 ## 1. Зачем они нужны аллокатору
 
-Ядро не выдаёт «32 байта для `malloc(32)`». Оно оперирует **страницами** виртуальной памяти (часто 4096 байт, на Apple Silicon нередко 16384).
+Ядро не выдаёт «32 байта для `malloc(32)`». Оно оперирует **страницами** виртуальной памяти (обычно 4096 байт).
 
 Схема проекта:
 
@@ -78,18 +78,10 @@ void	*mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset)
 |------|--------|
 | `MAP_PRIVATE` | изменения видны только этому процессу (copy-on-write для файлов) |
 | `MAP_SHARED` | изменения разделяются (часто с файлом / другими процессами) |
-| `MAP_ANON` / `MAP_ANONYMOUS` | память не из файла |
+| `MAP_ANONYMOUS` | память не из файла |
 | `MAP_FIXED` | жёстко по адресу `addr` (опасно, в проекте нет) |
 
 Анонимная + приватная — стандартный способ получить «кусок кучи от ядра».
-
-В заголовке проекта есть совместимость macOS/Linux:
-
-```c
-#ifndef MAP_ANON
-# define MAP_ANON MAP_ANONYMOUS
-#endif
-```
 
 ---
 
@@ -99,7 +91,7 @@ void	*mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset)
 
 ```c
 zone = (t_zone *)mmap(NULL, size, PROT_READ | PROT_WRITE,
-		MAP_ANON | MAP_PRIVATE, -1, 0);
+		MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
 if (zone == MAP_FAILED)
 	return (NULL);
 ```
@@ -111,7 +103,7 @@ if (zone == MAP_FAILED)
 | `addr` | `NULL` | адрес выбирает ядро |
 | `length` | размер зоны (кратен странице) | весь mapping под одну `t_zone` |
 | `prot` | read+write | хранить метаданные и payload |
-| `flags` | `MAP_ANON \| MAP_PRIVATE` | анонимная приватная память |
+| `flags` | `MAP_ANONYMOUS \| MAP_PRIVATE` | анонимная приватная память |
 | `fd` | `-1` | файла нет |
 | `offset` | `0` | для anon не используется |
 
@@ -143,7 +135,7 @@ total = ((total + page - 1) / page) * page;
 
 Так `zone->size` совпадает с тем, что потом передадут в `munmap`, и нет путаницы «запросили X, система дала Y».
 
-Узнать размер страницы: `sysconf(_SC_PAGESIZE)` / на Apple — `getpagesize()` (`size.c`).
+Узнать размер страницы: `sysconf(_SC_PAGESIZE)` (`size.c`).
 
 ---
 
@@ -250,7 +242,7 @@ munmap(zone, zone->size);
 | `src/zone.c` → `create_large_zone` | `mmap` для LARGE |
 | `src/zone.c` → `try_unmap_zone` | `munmap` пустых зон |
 | `src/size.c` → `get_page_size` / `zone_size_for` | размер страницы и длина mapping’а |
-| `includes/ft_malloc.h` | `#include <sys/mman.h>`, `MAP_ANON` |
+| `includes/ft_malloc.h` | `#include <sys/mman.h>`, `MAP_ANONYMOUS` |
 
 Публичные `malloc`/`free` сами syscall’ы не зовут — только через создание/уничтожение зон.
 
@@ -261,7 +253,7 @@ munmap(zone, zone->size);
 ```c
 /* взять */
 ptr = mmap(NULL, len, PROT_READ | PROT_WRITE,
-    MAP_ANON | MAP_PRIVATE, -1, 0);
+    MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
 if (ptr == MAP_FAILED) /* ошибка */
 
 /* отдать */
