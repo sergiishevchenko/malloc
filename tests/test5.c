@@ -2,19 +2,33 @@
 #include <string.h>
 #include <unistd.h>
 
-static void	print(char *s)
+void print(char *s)
 {
-	write(1, s, strlen(s));
+    write(1, s, strlen(s));
 }
 
-int	main(void)
+int     main()
 {
-	char	*addr;
+    int     i;
+    int     alignment;
+    char    *addr;
 
-	addr = malloc(16);
-	free(NULL);
-	free((void *)addr + 5);
-	if (realloc((void *)addr + 5, 10) == NULL)
-		print("Bonjours\n");
-	return (0);
+    i = 1;
+    alignment = 2 * sizeof(size_t);
+    while (i <= 100)
+    {
+        addr = (char*)malloc(i);
+        if (addr == NULL)
+        {
+            print("Failed to allocate memory\n");
+            exit(1);
+        }
+        if ((((unsigned long) (addr)) % alignment) != 0)
+        {
+            print("malloc returned a non aligned boundary\n");
+            exit(1);
+        }
+        i++;
+        free(addr);
+    }
 }

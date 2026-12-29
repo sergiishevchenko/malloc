@@ -1,13 +1,14 @@
 #include <stdlib.h>
 
-int	main(void)
+int      main(void)
 {
-	int		i;
-	char	*addr;
+    int   i;
+    char  *addr;
 
-	(void)addr;
-	i = 0;
-	while (i < 1024)
-		i++;
-	return (0);
+    i = 0; 
+    while (i < 1024) 
+    {
+        i++;
+    } 
+    return (0); 
 }

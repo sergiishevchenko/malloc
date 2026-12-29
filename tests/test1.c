@@ -1,16 +1,28 @@
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
-int	main(void)
+void    print(char *s)
 {
-	int		i;
-	char	*addr;
+    write(1, s, strlen(s));
+}
 
-	i = 0;
-	while (i < 1024)
-	{
-		addr = (char *)malloc(1024);
-		addr[0] = 42;
-		i++;
-	}
-	return (0);
+int     main(void)
+{
+    int   i;
+    char  *addr;
+
+    i = 0;
+    while (i < 1024)
+    {
+        addr = (char*)malloc(1024);
+        if (addr == NULL)
+        {
+            print("Failed to allocate memory\n");
+            return (1);
+        }
+        addr[0] = 42;
+        i++;
+    }
+    return (0);
 }
