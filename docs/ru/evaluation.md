@@ -195,8 +195,6 @@ gcc -o test4 test4.c -L. -lft_malloc
 ./run_linux.sh ./test4
 ```
 
-`test4.c` подключает `includes/malloc.h`, поэтому этот заголовок есть в репозитории.
-
 Вывод должен соответствовать subject:
 
 ```
