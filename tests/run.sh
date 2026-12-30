@@ -119,7 +119,7 @@ else
 	fail "preload did not redirect malloc"
 fi
 
-banner "evaluation test0–test5"
+banner "test0–test5"
 sys0="$(page_metric ./tests/test0 || true)"
 sys1="$(page_metric ./tests/test1 || true)"
 our0="$(page_metric_preload ./tests/test0 || true)"

@@ -183,10 +183,10 @@ Runs:
 | `test_audit` | Mandatory part: zones, alignment, API, `show_alloc_mem` |
 | `test_bonuses` | Bonus part: threads, defragmentation, `show_alloc_mem_ex`, debug env |
 | `test_coverage` | Internal helpers, invalid / double free, realloc paths, zone reclaim |
-| `test0`–`test5` | Official evaluation-scale cases |
+| `test0`–`test5` | Baseline, malloc, free, realloc, `show_alloc_mem`, alignment |
 | preload | Confirms `run_linux.sh` redirects `malloc` |
 
-`test0.c`–`test5.c` are the evaluation attachments. The Russian walkthrough is in [`docs/ru/evaluation.md`](docs/ru/evaluation.md).
+The Russian walkthrough is in [`docs/ru/evaluation.md`](docs/ru/evaluation.md).
 
 Verbose log (slot reuse visible after free):
 

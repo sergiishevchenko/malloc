@@ -30,7 +30,7 @@ make fclean
 1. Собирается shared library `libft_malloc_<hosttype>.so` и symlink `libft_malloc.so`.
 2. Компилируются тестовые программы из `tests/*.c`.
 3. Запускаются три сьюта: mandatory, бонусы, edge cases. Каждая проверка живёт только в одном из них.
-4. Дополнительно — проверка preload и evaluation-кейсы `test0`–`test5`.
+4. Дополнительно — проверка preload и кейсы `test0`–`test5`.
 
 Файлы без расширения (`tests/test_audit` и т.п.) — это **собранные бинарники**, не дубликаты исходников. Их удаляет `make fclean`.
 
@@ -154,12 +154,11 @@ FT_MALLOC_NOCOLOR=1 ./tests/test_audit
 
 ---
 
-## Чеклист evaluation scale (test0–test5)
+## Чеклист test0–test5
 
-Официальные проверки из evaluation sheet разобраны в [`evaluation.md`](evaluation.md). Файлы `tests/test0.c` … `tests/test5.c` — вложения этой шкалы. Скрипт подмены аллокатора: `run_linux.sh` в корне репозитория.
+Разбор проверок `test0`–`test5` лежит в [`evaluation.md`](evaluation.md). Скрипт подмены аллокатора: `run_linux.sh` в корне репозитория.
 
 ---
-
 
 ## Реальные команды для ручной проверки
 
