@@ -293,7 +293,7 @@ The script sets both variables and runs the given command. `LD_LIBRARY_PATH=.` p
 - `realloc` returns `NULL`;
 - with `FT_MALLOC_ABORT=1` the program terminates with `invalid free`.
 
-As a result, some system tools may misbehave under `LD_PRELOAD`. In one run, GNU grep 3.11 failed with `memory exhausted` after calling `realloc` on a pointer from the system heap. `ls` and `cat` worked normally in the same environment. This does not affect `test0`–`test5`, which only use the three implemented functions.
+As a result, some system tools may misbehave under `LD_PRELOAD`. This does not affect `test0`–`test5`, which only use the three implemented functions.
 
 **The allocator must not allocate internally.** Calling `malloc` from inside `malloc` would try to lock `g_malloc_mutex` again and block the thread forever. Output therefore goes through `write` and `libft` functions, avoiding `printf`, which may allocate memory itself.
 

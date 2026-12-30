@@ -183,7 +183,6 @@ ldd libft_malloc.so
 ```sh
 LD_PRELOAD=./libft_malloc.so ls -la
 LD_PRELOAD=./libft_malloc.so cat Makefile > /dev/null
-LD_PRELOAD=./libft_malloc.so grep -n "malloc" src/*.c
 ```
 
 Чтобы убедиться, что утилита действительно вызывает **наш** `malloc`, добавь `FT_MALLOC_VERBOSE=1`:
