@@ -1,7 +1,7 @@
 # How the project works
 
 A detailed description of how `ft_malloc` is built: the big picture, layers, data flows, then a breakdown by subsystem.  
-Related docs: [`structures.md`](structures.md), [`block.md`](block.md), [`zone.md`](zone.md), [`debug.md`](debug.md), [`malloc.md`](malloc.md), [`free.md`](free.md), [`realloc.md`](realloc.md), [`mutex.md`](mutex.md), [`mmap-munmap.md`](mmap-munmap.md).
+Related docs: [`structures.md`](structures.md), [`block.md`](block.md), [`zone.md`](zone.md), [`debug.md`](debug.md), [`malloc.md`](malloc.md), [`free.md`](free.md), [`realloc.md`](realloc.md), [`mutex.md`](mutex.md), [`mmap-munmap.md`](mmap-munmap.md), [`shared-library.md`](shared-library.md).
 
 ---
 
